@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Don't Touch the Button · HTML-in-Canvas</title>
+<meta name="claude:search" content="A fast micro-game party around big red buttons: press it, do not press it, catch it, follow the green one, reject cookies, hold it, slide to 100. Three lives, rounds speed up, game-show ray backgrounds. Albanian and English.">
+<meta name="description" content="12 micro-games with real buttons that run, melt, shatter and lie. 3 lives. How far can you get?">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔴</text></svg>">
+<link rel="stylesheet" href="hic-core.css">
+<style>
+  body { background: #120a1e; }
+  .big-btn { width: 200px; height: 200px; border-radius: 50%; border: 0; cursor: pointer; color: #fff; font: 900 26px/1.05 var(--font); letter-spacing: .02em; text-transform: uppercase; padding: 0 18px;
+    background: radial-gradient(circle at 35% 30%, #ff7d97, #ff2d55 45%, #c3123c); box-shadow: inset 0 -14px 0 rgba(0,0,0,.22), inset 0 6px 14px rgba(255,255,255,.35), 0 14px 0 #7d0a26; text-shadow: 0 2px 0 rgba(0,0,0,.25); transition: transform .06s, box-shadow .06s; }
+  .big-btn:active { transform: translateY(10px); box-shadow: inset 0 -8px 0 rgba(0,0,0,.22), inset 0 6px 14px rgba(255,255,255,.35), 0 4px 0 #7d0a26; }
+  .big-btn:focus-visible { outline: 4px solid #ffd23f; outline-offset: 6px; }
+  .big-btn.sm { width: 120px; height: 120px; font-size: 18px; box-shadow: inset 0 -9px 0 rgba(0,0,0,.22), inset 0 4px 10px rgba(255,255,255,.35), 0 9px 0 #7d0a26; }
+  .big-btn.real { background: radial-gradient(circle at 35% 30%, #8dffbf, #1fbf75 45%, #0d8a50); box-shadow: inset 0 -9px 0 rgba(0,0,0,.22), 0 9px 0 #075c35, 0 0 40px #1fbf75; }
+  .big-btn.yellow { background: radial-gradient(circle at 35% 30%, #fff0a0, #ffc21f 45%, #c98a00); box-shadow: inset 0 -14px 0 rgba(0,0,0,.2), 0 14px 0 #8a5d00; color: #3d2a00; text-shadow: none; }
+  .big-btn.green { background: radial-gradient(circle at 35% 30%, #8dffbf, #1fbf75 45%, #0d8a50); box-shadow: inset 0 -14px 0 rgba(0,0,0,.22), 0 14px 0 #075c35, 0 0 50px rgba(31,191,117,.7); }
+  .cbtn { width: 150px; height: 84px; border-radius: 20px; border: 0; cursor: pointer; font: 900 22px var(--font); color: #fff; text-transform: uppercase; box-shadow: inset 0 -8px 0 rgba(0,0,0,.22), 0 8px 0 rgba(0,0,0,.35); }
+  .panel2 { width: min(380px, 88vw); padding: 22px; border-radius: 22px; background: #fffaf0; color: #1d1830; font-family: var(--font); }
+  .panel2 h3 { margin: 0 0 6px; font-size: 22px; }
+  .panel2 p { margin: 0 0 14px; color: #6d6780; font-size: 14px; line-height: 1.4; }
+  .accept { display: block; width: 100%; padding: 16px; border: 0; border-radius: 14px; background: #1fbf75; color: #fff; font: 900 19px var(--font); cursor: pointer; box-shadow: 0 6px 0 #138a53; }
+  .reject { border: 0; background: transparent; color: #8a83a3; font: 600 12px var(--font); text-decoration: underline; cursor: pointer; padding: 6px 8px; border-radius: 6px; }
+  .reject:hover { background: #f0e9dc; }
+  .range-wrap { display: flex; align-items: center; gap: 12px; }
+  .range-wrap input { flex: 1; accent-color: #ff2d55; height: 28px; }
+  .range-wrap output { font: 900 26px var(--mono); min-width: 64px; text-align: right; }
+  .panel2 input[type=text] { width: 100%; padding: 14px; border-radius: 12px; border: 2px solid #d9d2c3; font: 800 24px var(--mono); text-align: center; text-transform: uppercase; outline: none; }
+  .panel2 input[type=text]:focus { border-color: #ff2d55; }
+  .grid6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .grid6 label { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: 12px; background: #f2ece0; font-size: 28px; cursor: pointer; }
+  .grid6 input { width: 20px; height: 20px; accent-color: #ff2d55; margin: 0; }
+  .ok-btn { display: block; width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #1d1830; color: #fff; font: 900 18px var(--font); cursor: pointer; }
+
+  /* HUD */
+  .hud { position: fixed; z-index: 1500; inset: 0 0 auto 0; pointer-events: none; }
+  .bar { position: absolute; left: 0; right: 0; top: 0; height: 6px; background: rgba(255,255,255,.08); }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(90deg, #ffd23f, #ff2d55); }
+  .stats { position: fixed; z-index: 1500; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 14px; pointer-events: none; }
+  .stats > span { padding: 8px 14px; border-radius: 999px; background: rgba(15,10,28,.7); border: 1px solid rgba(255,255,255,.12); font: 800 16px var(--mono); backdrop-filter: blur(6px); }
+  .ins { position: fixed; z-index: 1400; left: 50%; top: 64px; transform: translateX(-50%); max-width: 92vw; text-align: center; font: 900 clamp(22px, 4.4vw, 40px)/1.05 var(--font); letter-spacing: -.01em; text-shadow: 0 4px 0 rgba(0,0,0,.35); pointer-events: none; transition: transform .25s cubic-bezier(.2,.9,.3,1.4), opacity .2s; }
+  .ins.flash { top: 50%; transform: translate(-50%, -50%) scale(1.35); }
+  .ins em { font-style: normal; padding: 0 .15em; border-radius: 8px; }
+  .judge { position: fixed; z-index: 1450; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.5); font: 900 clamp(44px, 10vw, 96px) var(--font); opacity: 0; pointer-events: none; text-shadow: 0 6px 0 rgba(0,0,0,.35); transition: transform .3s cubic-bezier(.2,.9,.3,1.5), opacity .2s; white-space: nowrap; }
+  .judge.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .judge.good { color: #74f0b3; } .judge.bad { color: #ff5a7a; }
+  .redflash { position: fixed; inset: 0; z-index: 1300; background: radial-gradient(circle, transparent 40%, rgba(255,30,80,.55)); opacity: 0; pointer-events: none; transition: opacity .5s; }
+  .redflash.on { opacity: 1; transition: none; }
+</style>
+</head>
+<body>
+<main id="root" aria-label="Mos e Prek Butonin"></main>
+<div class="hud"><div class="bar"><i id="timebar"></i></div></div>
+<div class="ins" id="ins" aria-live="assertive"></div>
+<div class="judge" id="judge"></div>
+<div class="redflash" id="redflash"></div>
+<div class="stats"><span id="hearts">❤️❤️❤️</span><span id="score">0</span></div>
+
+<section class="screen show" id="intro">
+  <div class="panel">
+    <h1>Don't Touch the Button</h1>
+    <p>12 micro-games with real buttons that run, melt, shatter and lie. Read the instruction fast. You have 3 lives. The further you go, the faster it gets.</p>
+    <div class="btn-row"><button class="btn" id="startBtn">Start</button></div>
+    <p class="small" id="bestIntro" style="margin-top:16px"></p>
+  </div>
+</section>
+<section class="screen" id="over">
+  <div class="panel">
+    <h1>Game over! 💥</h1>
+    <p>Micro-games won:</p>
+    <div class="big" id="overScore">0</div>
+    <p class="small" id="overMeta"></p>
+    <div class="btn-row"><button class="btn" id="shareBtn">Challenge friends</button><button class="btn ghost" id="againBtn">Play again</button></div>
+  </div>
+</section>
+
+<script src="hic-core.js"></script>
+<script>
+(() => {
+'use strict';
+const L = (sq, en) => ({ sq, en });
+const T = HIC.t;
+const $ = s => document.querySelector(s);
+HIC.topbar(L('Mos e Prek Butonin', "Don't Touch the Button"));
+
+const state = { phase: 'intro', score: 0, lives: 3, round: 0, queue: [], g: null, hue: 330, leaving: [] };
+const FONT = getComputedStyle(document.body).fontFamily;
+
+/* ---------------- background: game-show rays ---------------- */
+function bg(ctx, W, H, t) {
+  const cx = W / 2, cy = H * .55, R = Math.hypot(W, H);
+  const hue = state.hue;
+  ctx.fillStyle = `hsl(${hue},55%,12%)`; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * .08 * (1 + state.round * .3));
+  for (let i = 0; i < 16; i++) { ctx.rotate(Math.PI / 8); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -.1, .1); ctx.fillStyle = `hsla(${hue},70%,40%,${i % 2 ? .10 : .05})`; ctx.fill(); }
+  ctx.restore();
+  const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, R * .6); g.addColorStop(0, `hsla(${hue},80%,55%,.25)`); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function fg(ctx, W, H, t) {
+  const g = state.g; if (!g || !g.def.fg) return; g.def.fg(g, ctx, t);
+}
+
+const stage = new HIC.Stage($('#root'), { update, bg, fg });
+
+/* ---------------- helpers ---------------- */
+function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); const n = d.firstElementChild; HIC.applyLang(n); return n; }
+const t2 = (o) => `data-sq="${o.sq}" data-en="${o.en}"`;
+function mk(g, html, p = {}) {
+  const s = stage.add(el(html), Object.assign({ x: stage.w / 2, y: stage.h / 2, sx: .2, sy: .2, alpha: 0 }, p));
+  s.tx = p.tx ?? s.x; s.ty = p.ty ?? s.y; s.ts = p.ts ?? 1; s.pop = 0; s.vs = 0;
+  if (s.el.classList.contains('big-btn')) { const r = s.el.classList.contains('sm') ? 60 : 100; s.radius = r; s.shadow = { blur: 34, y: 18, color: 'rgba(0,0,0,.5)', fill: '#000' }; s.ink = 60; }
+  if (s.el.classList.contains('cbtn')) s.ink = 16;
+  g.sprites.push(s); return s;
+}
+const speed = () => 1 + state.round * .18;
+const W = () => stage.w, H = () => stage.h;
+const clampIn = (s, m = 20) => { const hw = s.w * s.sx / 2 + m, hh = s.h * s.sy / 2 + m; s.x = HIC.clamp(s.x, hw, W() - hw); s.y = HIC.clamp(s.y, hh + 110, H() - hh - 70); };
+const words = { red: L('KUQ', 'RED'), blue: L('BLU', 'BLUE'), green: L('JESHIL', 'GREEN'), yellow: L('VERDHË', 'YELLOW') };
+const hex = { red: '#ff2d55', blue: '#2f7bff', green: '#1fbf75', yellow: '#ffc21f' };
+
+/* ---------------- the 12 micro-games ---------------- */
+const GAMES = [
+  { id: 'press', ins: L('SHTYPE!', 'PRESS IT!'), time: 3.2,
+    setup(g) { g.b = mk(g, `<button class="big-btn" ${t2(L('Shtyp', 'Press'))}></button>`); g.b.el.onclick = () => win(g); },
+    tick(g, dt, t) { g.b.ty = H() / 2 + Math.sin(t * 3) * 10; } },
+
+  { id: 'dont', ins: L('MOS E SHTYP!', "DON'T PRESS IT!"), time: 4, survive: true,
+    setup(g) {
+      g.b = mk(g, `<button class="big-btn" ${t2(L('Më shtyp 🥺', 'Press me 🥺'))}></button>`); g.lines = [L('Më shtyp 🥺', 'Press me 🥺'), L('Të lutem…', 'Please…'), L('Vetëm 1 herë!', 'Just once!'), L('Askush s’po sheh 👀', 'No one is looking 👀'), L('Ke frikë? 😏', 'Scared? 😏')]; g.li = 0; g.nt = .8;
+      g.b.el.onclick = () => lose(g, L('E SHTYPE! 🙈', 'YOU PRESSED IT! 🙈'), g.b);
+    },
+    tick(g, dt, t) {
+      const b = g.b, p = HIC.pointer; b.ts = 1 + g.t * .12; b.rot = Math.sin(t * 9) * .06 * (1 + g.t * .3);
+      if (p.x > -999) { b.tx += (p.x - b.tx) * dt * .35; b.ty += (p.y - b.ty) * dt * .35; }
+      g.nt -= dt; if (g.nt <= 0) { g.nt = .8; g.li = (g.li + 1) % g.lines.length; b.el.textContent = T(g.lines[g.li]); HIC.sfx('tick'); }
+    } },
+
+  { id: 'catch', ins: L('KAPE BUTONIN!', 'CATCH THE BUTTON!'), time: 6,
+    setup(g) { g.b = mk(g, `<button class="big-btn sm" ${t2(L('Kap!', 'Catch!'))}></button>`); g.b.free = true; g.b.vx = 0; g.b.vy = 0; g.b.el.onclick = () => win(g); },
+    tick(g, dt) {
+      const b = g.b, p = HIC.pointer, dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1, max = 520 * speed();
+      if (d < 190 && g.t > .4) { b.vx += dx / d * 3200 * dt; b.vy += dy / d * 3200 * dt; }
+      b.vx *= 1 - 1.6 * dt; b.vy *= 1 - 1.6 * dt; const v = Math.hypot(b.vx, b.vy); if (v > max) { b.vx *= max / v; b.vy *= max / v; }
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      const ox = b.x, oy = b.y; clampIn(b); if (ox !== b.x) { b.vx *= -.9; HIC.sfx('tick'); } if (oy !== b.y) { b.vy *= -.9; HIC.sfx('tick'); }
+      b.tx = b.x; b.ty = b.y; b.rot += b.vx * dt * .004;
+    } },
+
+  { id: 'shell', ins: L('NDIQ BUTONIN JESHIL!', 'FOLLOW THE GREEN ONE!'), time: 7.5,
+    setup(g) {
+      const n = 5, gap = Math.min(150, (W() - 60) / n); g.slots = [...Array(n)].map((_, i) => W() / 2 + (i - (n - 1) / 2) * gap);
+      g.real = (Math.random() * n) | 0; g.order = [...Array(n).keys()];
+      g.bs = g.slots.map((x, i) => { const s = mk(g, `<button class="big-btn sm ${i === g.real ? 'real' : ''}">?</button>`, { x, tx: x, ty: H() / 2 }); s.ts = gap < 130 ? gap / 130 : 1; s.el.onclick = () => (i === g.real ? win(g) : lose(g, L('GABIM! ❌', 'WRONG! ❌'), s)); s.interactive = false; return s; });
+      g.swaps = 0; g.nextSwap = 1.2; g.maxSwaps = 6 + state.round * 2;
+    },
+    tick(g) {
+      if (g.t > 1.1 && !g.hidden) { g.hidden = true; g.bs[g.real].el.classList.remove('real'); HIC.sfx('whoosh'); }
+      if (g.t >= g.nextSwap && g.swaps < g.maxSwaps) {
+        g.swaps++; g.nextSwap = g.t + .42 / speed();
+        const a = (Math.random() * g.bs.length) | 0; let b = (Math.random() * (g.bs.length - 1)) | 0; if (b >= a) b++;
+        [g.order[a], g.order[b]] = [g.order[b], g.order[a]]; g.order.forEach((bi, slot) => { g.bs[bi].tx = g.slots[slot]; });
+        g.bs[g.order[a]].ty = H() / 2 - 70; g.bs[g.order[b]].ty = H() / 2 + 70; HIC.sfx('tick');
+        setTimeout(() => g.bs.forEach(s => s.ty = H() / 2), 180 / speed());
+      }
+      if (g.swaps >= g.maxSwaps && g.t > g.nextSwap) g.bs.forEach(s => { s.interactive = true; s.el.textContent = '?'; });
+    } },
+
+  { id: 'cookies', ins: L('REFUZO COOKIES!', 'REJECT THE COOKIES!'), time: 6,
+    setup(g) {
+      g.card = mk(g, `<div class="panel2"><h3>🍪 <span ${t2(L('Ne i duam cookies', 'We love cookies'))}></span></h3><p ${t2(L('Përdorim cookies për të të ndjekur, për të të kuptuar dhe për të të dashur pak më shumë.', 'We use cookies to follow you, understand you and love you a little more.'))}></p><button class="accept" ${t2(L('PRANO TË GJITHA', 'ACCEPT ALL'))}></button><div style="height:34px"></div></div>`, { shadow: { blur: 40, y: 18, color: 'rgba(0,0,0,.5)', fill: '#fffaf0' }, radius: 22 });
+      g.card.el.querySelector('.accept').onclick = () => lose(g, L('U PRANUAN 🍪', 'ACCEPTED 🍪'), g.card);
+      g.rej = mk(g, `<button class="reject" ${t2(L('refuzo', 'reject'))}></button>`, { z: 3 }); g.rej.el.onclick = () => win(g); g.dodge = 0; g.cool = 0;
+    },
+    tick(g, dt) {
+      const c = g.card, r = g.rej, p = HIC.pointer; g.cool -= dt;
+      if (r.home == null) { r.home = 0; r.ox = c.w / 2 - r.w / 2 - 22; r.oy = c.h / 2 - 26; }
+      if (Math.hypot(p.x - r.x, p.y - r.y) < 60 && g.cool <= 0 && g.dodge < 2 + state.round) { g.dodge++; g.cool = .35; r.ox = HIC.rand(-c.w / 2 + 50, c.w / 2 - 50); r.oy = HIC.pick([c.h / 2 - 26, -c.h / 2 + 22]); HIC.sfx('whoosh'); }
+      r.tx = c.x + r.ox; r.ty = c.y + r.oy; c.ts = 1 + g.t * .04;
+    } },
+
+  { id: 'color', ins: null, time: 4,
+    setup(g) {
+      const keys = ['red', 'blue', 'green', 'yellow'], labels = HIC.shuffle([...keys]); while (labels.some((l, i) => l === keys[i])) HIC.shuffle(labels);
+      g.target = HIC.pick(keys); const misc = HIC.pick(keys.filter(k => k !== g.target));
+      g.ins = L(`SHTYP NGJYRËN <em style="color:${hex[misc]}">${words[g.target].sq}</em>`, `PRESS THE COLOUR <em style="color:${hex[misc]}">${words[g.target].en}</em>`);
+      const pos = HIC.shuffle([0, 1, 2, 3]);
+      g.bs = keys.map((k, i) => { const p = pos[i], x = W() / 2 + (p % 2 ? 90 : -90), y = H() / 2 + (p < 2 ? -60 : 60);
+        const s = mk(g, `<button class="cbtn" style="background:${hex[k]}" ${t2(words[labels[i]])}></button>`, { x, tx: x, ty: y }); s.radius = 20; s.el.onclick = () => (k === g.target ? win(g) : lose(g, L('NGJYRA! 🎨', 'THE COLOUR! 🎨'), s)); return s; });
+    } },
+
+  { id: 'slider', ins: L('ÇOJE NË 100!', 'SLIDE TO 100!'), time: 6,
+    setup(g) {
+      g.card = mk(g, `<div class="panel2"><h3 ${t2(L('Konfirmo që je i sigurt', 'Confirm you are sure'))}></h3><p ${t2(L('Rrëshqite deri në fund. Ai do të kthehet mbrapsht.', 'Slide it all the way. It will slide back.'))}></p><div class="range-wrap"><input type="range" min="0" max="100" value="0" step="1" aria-label="0-100"><output>0</output></div></div>`, { shadow: { blur: 40, y: 18, color: 'rgba(0,0,0,.5)', fill: '#fffaf0' }, radius: 22 });
+      g.r = g.card.el.querySelector('input'); g.o = g.card.el.querySelector('output');
+      g.r.addEventListener('input', () => { g.o.textContent = g.r.value; if (+g.r.value >= 100) win(g); });
+    },
+    tick(g, dt, t) {
+      g.card.rot = Math.sin(t * 1.3) * .25 * speed();
+      if (!HIC.pointer.down && +g.r.value > 0) { g.back = (g.back || 0) + dt * 45; if (g.back >= 1) { g.r.value = Math.max(0, +g.r.value - Math.floor(g.back)); g.back %= 1; g.o.textContent = g.r.value; } }
+    } },
+
+  { id: 'type', ins: null, time: 6,
+    setup(g) {
+      g.word = HIC.pick(T(L('MOS,JO,STOP,ZERO,NDAL', 'NOPE,STOP,NO,ZERO,HALT')).split(','));
+      g.ins = L(`SHKRUAJ “${g.word}”`, `TYPE “${g.word}”`);
+      g.card = mk(g, `<div class="panel2"><h3 ${t2(L('Shkruaj fjalën', 'Type the word'))}></h3><p ${t2(L('Po, formulari është përmbys. Jo, nuk është gabim.', 'Yes, the form is upside down. No, it is not a bug.'))}></p><input type="text" autocomplete="off" spellcheck="false" maxlength="10"></div>`, { shadow: { blur: 40, y: -18, color: 'rgba(0,0,0,.5)', fill: '#fffaf0' }, radius: 22, rot: Math.PI });
+      g.card.baseRot = Math.PI; const i = g.card.el.querySelector('input');
+      i.addEventListener('input', () => { HIC.sfx('type'); if (i.value.trim().toUpperCase() === g.word) win(g); });
+      i.addEventListener('keydown', e => { if (e.key === 'Enter' && i.value.trim().toUpperCase() !== g.word) lose(g, L('GABIM! ⌨️', 'TYPO! ⌨️'), g.card); });
+      setTimeout(() => i.focus({ preventScroll: true }), 250);
+    },
+    tick(g, dt, t) { g.card.rot = Math.PI + Math.sin(t * 2) * .08; } },
+
+  { id: 'count', ins: null, time: 6,
+    setup(g) {
+      g.n = 3 + ((Math.random() * 3) | 0); g.c = 0; g.ins = L(`SHTYPE SAKTËSISHT ${g.n} HERË`, `PRESS IT EXACTLY ${g.n} TIMES`);
+      g.b = mk(g, `<button class="big-btn sm">0</button>`);
+      g.b.el.onclick = () => {
+        g.c++; g.b.el.textContent = g.c; HIC.sfx('pop'); g.b.pop = 1;
+        if (g.c > g.n) return lose(g, L('SHUMË! ✋', 'TOO MANY! ✋'), g.b);
+        g.b.tx = HIC.rand(120, W() - 120); g.b.ty = HIC.rand(200, H() - 160);
+        if (g.c === g.n) g.wait = .75;
+      };
+    },
+    tick(g, dt) { if (g.wait != null) { g.wait -= dt; if (g.wait <= 0) win(g); } },
+    timeout(g) { return g.c === g.n; } },
+
+  { id: 'traffic', ins: L('SHTYPE KUR BËHET JESHIL!', 'PRESS WHEN IT TURNS GREEN!'), time: 6,
+    setup(g) { g.b = mk(g, `<button class="big-btn" ${t2(L('Prit…', 'Wait…'))}></button>`); g.goAt = HIC.rand(1.4, 3.4); g.b.melt = { amt: 0 };
+      g.b.el.onclick = () => (g.green ? win(g) : lose(g, L('HERËT! 🚦', 'TOO EARLY! 🚦'), g.b)); },
+    tick(g, dt, t) {
+      const b = g.b, phase = g.t / g.goAt;
+      if (!g.green && phase > .55 && !b.el.classList.contains('yellow')) { b.el.classList.add('yellow'); b.el.textContent = T(L('Gati…', 'Ready…')); HIC.sfx('tick'); }
+      if (!g.green && g.t >= g.goAt) { g.green = true; b.el.classList.remove('yellow'); b.el.classList.add('green'); b.el.textContent = T(L('TANI!', 'NOW!')); HIC.sfx('good'); b.pop = 1; g.greenAt = g.t; }
+      if (g.green && g.t - g.greenAt > .9 / speed()) { b.melt.amt = Math.min(1, b.melt.amt + dt * 2); b.ts = Math.max(.2, b.ts - dt * 1.2); }
+      if (!g.green) b.rot = Math.sin(t * 30) * .03 * phase;
+    } },
+
+  { id: 'hold', ins: L('MBAJE SHTYPUR 2 SEKONDA!', 'HOLD IT FOR 2 SECONDS!'), time: 6,
+    setup(g) { g.b = mk(g, `<button class="big-btn" ${t2(L('Mbaj', 'Hold'))}></button>`); g.h = 0; g.ang = 0;
+      g.b.el.addEventListener('pointerdown', () => { g.holding = true; HIC.sfx('tick'); }); },
+    tick(g, dt, t) {
+      const b = g.b; g.ang += dt * .9 * speed(); const r = Math.min(W(), H()) * .16;
+      b.tx = W() / 2 + Math.cos(g.ang) * r; b.ty = H() / 2 + 20 + Math.sin(g.ang * 1.3) * r * .6;
+      if (g.holding && (!HIC.pointer.down || !b.contains(HIC.pointer.x, HIC.pointer.y, 4))) { g.holding = false; if (g.h > .2) { HIC.sfx('fail'); HIC.toast(T(L('E lëshove! Fillo nga e para.', 'You let go! Start over.')), 1200); } g.h = 0; }
+      if (g.holding) { g.h += dt; if (g.h >= 2) win(g); }
+    },
+    fg(g, ctx) { if (!g.b) return; const b = g.b; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(b.x, b.y, 124 * b.sx, 0, 6.283); ctx.stroke(); ctx.strokeStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(b.x, b.y, 124 * b.sx, -1.5708, -1.5708 + 6.283 * Math.min(1, g.h / 2)); ctx.stroke(); } },
+
+  { id: 'animals', ins: L('SHËNO VETËM KAFSHËT!', 'TICK ONLY THE ANIMALS!'), time: 8,
+    setup(g) {
+      const an = HIC.shuffle(['🐶', '🦊', '🐸', '🐙', '🦄', '🐢', '🐝']).slice(0, 3), no = HIC.shuffle(['🍕', '🚗', '⚽', '🌵', '🎸', '🍩', '🧦']).slice(0, 3);
+      const items = HIC.shuffle([...an.map(e => [e, 1]), ...no.map(e => [e, 0])]);
+      g.card = mk(g, `<div class="panel2"><div class="grid6">${items.map(([e, a]) => `<label><input type="checkbox" data-a="${a}">${e}</label>`).join('')}</div><button class="ok-btn" ${t2(L('GATI ✓', 'DONE ✓'))}></button></div>`, { shadow: { blur: 40, y: 18, color: 'rgba(0,0,0,.5)', fill: '#fffaf0' }, radius: 22, wave: { amp: 0, freq: .035, speed: 5 } });
+      g.card.el.querySelector('.ok-btn').onclick = () => { const ok = [...g.card.el.querySelectorAll('input')].every(i => i.checked === (i.dataset.a === '1')); ok ? win(g) : lose(g, L('JO KAFSHË! 🐾', 'NOT AN ANIMAL! 🐾'), g.card); };
+      g.card.el.addEventListener('change', () => HIC.sfx('tick'));
+    },
+    tick(g) { g.card.wave.amp = Math.min(7, g.t * 1.4 * speed()); } },
+];
+
+/* ---------------- flow ---------------- */
+function nextGame() {
+  if (!state.queue.length) { state.queue = HIC.shuffle([...GAMES]); if (state.played) state.round++; }
+  state.played = true;
+  const fid = window.__testOrder?.length ? window.__testOrder.shift() : null, forced = fid && GAMES.find(x => x.id === fid);
+  const def = forced || state.queue.shift();
+  const g = { def, sprites: [], t: 0, limit: def.time / Math.min(1.9, speed()), done: false, phase: 'flash' };
+  state.g = g; state.hue = HIC.pick([330, 280, 200, 160, 30, 50, 0, 250]);
+  def.setup(g);
+  g.sprites.forEach(s => { s.interactive = false; s._wantInteractive = true; });
+  const ins = $('#ins'); ins.innerHTML = T(g.ins || def.ins); ins.classList.add('flash'); ins.style.opacity = 1;
+  HIC.sfx('warn'); $('#timebar').style.width = '100%';
+  g.flash = .85;
+}
+function startPlay(g) {
+  g.phase = 'play'; $('#ins').classList.remove('flash');
+  g.sprites.forEach(s => { if (s._wantInteractive && g.def.id !== 'shell') s.interactive = true; });
+}
+function judge(text, good) { const j = $('#judge'); j.textContent = text; j.className = 'judge show ' + (good ? 'good' : 'bad'); setTimeout(() => j.classList.remove('show'), 650); }
+function endGame(g) {
+  g.done = true; g.phase = 'end';
+  setTimeout(() => {
+    for (const s of g.sprites) { s.interactive = false; s.el.inert = true; if (!s.shards) { s.leaving = true; s.vy = -HIC.rand(200, 500); s.vx = HIC.rand(-300, 300); } state.leaving.push(s); }
+    $('#ins').style.opacity = 0;
+    setTimeout(() => { if (state.lives > 0) nextGame(); else gameOver(); }, 380);
+  }, 700);
+}
+function win(g) {
+  if (g.done || g.phase !== 'play') return;
+  state.score++; $('#score').textContent = state.score; HIC.sfx('good');
+  judge(T(HIC.pick([L('BRAVO!', 'NICE!'), L('SUPER!', 'GREAT!'), L('JA DOLE!', 'NAILED IT!'), L('USTA!', 'PRO!')])), true);
+  const s = g.sprites[0]; stage.particles.emit(s ? s.x : W() / 2, s ? s.y : H() / 2, { n: 60, speed: 750 });
+  endGame(g);
+}
+function lose(g, msg, sprite) {
+  if (g.done || (g.phase !== 'play' && g.phase !== 'timeout')) return;
+  state.lives--; renderHearts(); HIC.sfx('fail'); judge(T(msg), false); stage.shake = 16;
+  const rf = $('#redflash'); rf.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => rf.classList.remove('on')));
+  if (sprite) { sprite.shatter(HIC.pointer.x > -999 ? HIC.pointer.x : null, HIC.pointer.y, { power: 600 }); setTimeout(() => HIC.sfx('glass'), 40); }
+  endGame(g);
+}
+function renderHearts() { $('#hearts').textContent = '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(3 - Math.max(0, state.lives)); }
+function start() {
+  stage.clear(); state.leaving = [];
+  Object.assign(state, { phase: 'play', score: 0, lives: 3, round: 0, queue: [], played: false });
+  $('#score').textContent = '0'; renderHearts();
+  ['#intro', '#over'].forEach(s => $(s).classList.remove('show'));
+  nextGame();
+}
+function gameOver() {
+  state.phase = 'over'; state.g = null;
+  const best = HIC.best('butoni', null), isBest = HIC.best('butoni', state.score, false);
+  $('#overScore').textContent = state.score;
+  $('#overMeta').textContent = (isBest && state.score > 0) ? T(L('🏆 Rekord i ri personal!', '🏆 New personal best!')) : T(L('Rekordi yt: ', 'Your best: ')) + (best ?? 0);
+  setTimeout(() => $('#over').classList.add('show'), 200);
+}
+
+/* ---------------- per-frame ---------------- */
+function update(dt, t) {
+  const g = state.g;
+  if (g) {
+    if (g.phase === 'flash') { g.flash -= dt; if (g.flash <= 0) startPlay(g); }
+    else if (g.phase === 'play') {
+      g.t += dt; g.def.tick?.(g, dt, t);
+      const left = Math.max(0, 1 - g.t / g.limit); $('#timebar').style.width = (left * 100) + '%';
+      if (g.t >= g.limit) {
+        const ok = g.def.timeout ? g.def.timeout(g) : !!g.def.survive;
+        if (ok) win(g); else { g.phase = 'timeout'; lose(g, g.def.survive ? L('MBIJETOVE?', 'SURVIVED?') : L('KOHA! ⏰', "TIME'S UP! ⏰"), g.sprites[0]); }
+      }
+    }
+    for (const s of g.sprites) {
+      if (s.leaving || s.shards) continue;
+      s.pop = Math.max(0, s.pop - dt * 4);
+      if (!s.free) { [s.x, s.vx] = HIC.spring(s.x, s.vx, s.tx, 170, 16, dt); [s.y, s.vy] = HIC.spring(s.y, s.vy, s.ty, 170, 16, dt); }
+      let sc; [sc, s.vs] = HIC.spring(s.sx, s.vs, s.ts + s.pop * .15, 260, 13, dt); s.sx = s.sy = sc;
+      s.alpha = Math.min(1, s.alpha + dt * 6);
+    }
+  }
+  for (const s of state.leaving) { if (s.shards) continue; s.vy += 2200 * dt; s.y += s.vy * dt; s.x += s.vx * dt; s.rot += dt * 4; s.alpha = Math.max(0, s.alpha - dt * 1.6); }
+  state.leaving = state.leaving.filter(s => { const gone = s.shards ? s.shardT > 1.8 : (s.y > H() + 400 || s.alpha <= 0); if (gone) stage.remove(s); return !gone; });
+}
+
+/* ---------------- wiring ---------------- */
+$('#startBtn').onclick = () => { HIC.sfx('click'); start(); };
+$('#againBtn').onclick = () => { HIC.sfx('click'); start(); };
+$('#shareBtn').onclick = () => HIC.share(T(L(`Fitova ${state.score} mikro-lojëra te “Mos e Prek Butonin” 🔴 Ti sa arrin?`, `I won ${state.score} micro-games in “Don't Touch the Button” 🔴 How far can you get?`)));
+const renderLang = () => { HIC.applyLang(); const b = HIC.best('butoni', null); $('#bestIntro').textContent = b ? T(L('Rekordi yt: ', 'Your best: ')) + b : ''; if (state.g) $('#ins').innerHTML = T(state.g.ins || state.g.def.ins); };
+document.addEventListener('hic-lang', renderLang); renderLang();
+window.__game = { state, GAMES, win, lose, start, stage, nextGame, forceNext: id => { state.queue = [GAMES.find(x => x.id === id)]; } };
+})();
+</script>
+</body>
+</html>

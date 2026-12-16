@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Impossible Form · HTML-in-Canvas</title>
+<meta name="claude:search" content="A frustrating-UI browser game in seven signup steps where a real HTML form runs away, spins, melts, mirrors, scatters its fields and shatters like glass while you fill it in. Timed, with a best time and share button. Albanian and English.">
+<meta name="description" content="7 steps. 1 form. 0 logic. A real HTML form that runs away, spins, melts and shatters like glass while you try to fill it in.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📝</text></svg>">
+<style>
+/* hic-core.css — shared look for the HTML-in-Canvas games */
+:root {
+  --ink: #15121f; --paper: #fffaf0; --muted: #6d6780; --accent: #ff3d6e; --accent2: #3dd6ff; --ok: #1fbf75; --warn: #ffb020;
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0f0d18; color: var(--paper); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; }
+
+.hic-root { position: fixed; inset: 0; overflow: hidden; touch-action: manipulation; }
+.hic-canvas, .hic-bg, .hic-fg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hic-fg { pointer-events: none; z-index: 1000; }
+.hic-layer { position: absolute; inset: 0; z-index: 1; }
+.hic-svgdefs { position: absolute; width: 0; height: 0; }
+.hic-sprite { width: max-content; }
+.hic-fallback .hic-sprite, .hic-fallback .hic-shard { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+
+/* top bar */
+.hic-topbar { position: fixed; z-index: 2600; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 10px 14px; pointer-events: none; }
+.hic-topbar > * { pointer-events: auto; }
+.hic-home, .hic-lang, .hic-mute { display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(20,16,32,.6); color: #fff; text-decoration: none; cursor: pointer; backdrop-filter: blur(8px); font-weight: 700; font-size: 14px; }
+.hic-home:hover, .hic-lang:hover, .hic-mute:hover { background: rgba(255,255,255,.16); }
+.hic-title { font-weight: 800; letter-spacing: .02em; font-size: 15px; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+.hic-mode { font: 700 11px/1 var(--mono); padding: 6px 9px; border-radius: 999px; background: rgba(255,176,32,.16); color: #ffcf73; border: 1px solid rgba(255,176,32,.35); cursor: help; white-space: nowrap; }
+.hic-mode.on { background: rgba(31,191,117,.16); color: #74f0b3; border-color: rgba(31,191,117,.4); }
+.hic-sp { flex: 1; }
+
+.hic-toast { position: fixed; z-index: 3000; left: 50%; bottom: 28px; transform: translate(-50%, 30px); opacity: 0; transition: .25s cubic-bezier(.2,.9,.3,1.3); background: #fff; color: var(--ink); padding: 12px 18px; border-radius: 14px; font-weight: 700; box-shadow: 0 12px 40px rgba(0,0,0,.4); max-width: min(560px, 90vw); text-align: center; pointer-events: none; }
+.hic-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* overlay screens (intro / win / lose) */
+.screen { position: fixed; inset: 0; z-index: 2500; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 30%, rgba(40,30,70,.75), rgba(8,6,14,.92)); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.screen.show { opacity: 1; pointer-events: auto; }
+.screen .panel { width: min(520px, 100%); text-align: center; transform: scale(.94); transition: transform .35s cubic-bezier(.2,.9,.3,1.3); }
+.screen.show .card { transform: scale(1); }
+.screen h1 { font-size: clamp(34px, 7vw, 60px); line-height: .95; margin: 0 0 12px; letter-spacing: -.02em; }
+.screen p { color: #cfc8e6; font-size: 17px; line-height: 1.45; margin: 0 0 18px; }
+.screen .big { font: 800 clamp(40px, 9vw, 72px)/1 var(--mono); margin: 8px 0 4px; }
+.screen .small { font-size: 13px; color: #9b93b8; }
+.btn { appearance: none; border: 0; cursor: pointer; padding: 14px 26px; border-radius: 14px; font-weight: 800; font-size: 17px; background: var(--accent); color: #fff; box-shadow: 0 6px 0 #b3123f, 0 14px 30px rgba(255,61,110,.35); transition: transform .08s, box-shadow .08s; }
+.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b3123f, 0 6px 16px rgba(255,61,110,.3); }
+.btn.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); }
+.btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.kbd { font: 700 12px var(--mono); padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.12); }
+
+@media (max-width: 480px) { .hic-title { font-size: 13px; line-height: 1.1; } .hic-mode { font-size: 10px; padding: 5px 7px; } }
+@media (prefers-reduced-motion: reduce) { .screen .panel, .hic-toast { transition: none; } }
+</style>
+<style>
+  body { background: #1a1530; }
+  .card { width: min(400px, 90vw); padding: 22px 24px 20px; border-radius: 18px; background: #fffaf0; color: #1d1830; font-family: var(--font); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; font: 700 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #8a83a3; margin-bottom: 14px; }
+  .card-head .step { background: #1d1830; color: #fffaf0; padding: 5px 8px; border-radius: 6px; }
+  .card h2 { font-size: 26px; line-height: 1.1; margin: 0 0 6px; letter-spacing: -.01em; }
+  .card .sub { margin: 0 0 16px; color: #6d6780; font-size: 14px; line-height: 1.4; }
+  .card label { display: block; font-weight: 700; font-size: 13px; margin: 0 0 12px; color: #3a3352; }
+  .card input[type=text], .card input[type=email], .card input[type=password], .card input[type=number], .card select {
+    display: block; width: 100%; margin-top: 5px; padding: 11px 12px; border-radius: 10px; border: 2px solid #d9d2c3; background: #fff; font: 600 16px var(--font); color: #1d1830; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .card input:focus, .card select:focus { border-color: #6b4cff; box-shadow: 0 0 0 4px rgba(107,76,255,.18); }
+  .card .row { display: grid; grid-template-columns: 1fr 1.4fr 1.1fr; gap: 8px; }
+  .card .err { min-height: 20px; color: #e0244f; font-weight: 700; font-size: 13px; margin: 2px 0 10px; }
+  .next { appearance: none; border: 0; width: 100%; padding: 13px 18px; border-radius: 12px; background: #6b4cff; color: #fff; font: 800 16px var(--font); cursor: pointer; box-shadow: 0 5px 0 #4529c9; }
+  .next:active { transform: translateY(3px); box-shadow: 0 2px 0 #4529c9; }
+  .next:focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
+  .runner { width: auto; padding: 14px 22px; font-size: 17px; white-space: nowrap; }
+  .runner.tired { background: #9a8fc4; box-shadow: 0 5px 0 #6f6699; }
+  .note { width: 210px; padding: 16px 16px 14px; background: #ffe866; color: #3d3410; border-radius: 4px 4px 18px 4px; font: 600 14px/1.45 var(--font); box-shadow: inset 0 -10px 18px rgba(160,120,0,.12); }
+  .note b { display: block; font-size: 15px; margin-bottom: 6px; }
+  .note ul { list-style: none; padding: 0; margin: 0; }
+  .note li::before { content: '○ '; }
+  .note li.ok { color: #127a46; text-decoration: line-through; }
+  .note li.ok::before { content: '✓ '; }
+  .chip { width: min(300px, 80vw); padding: 12px 14px; border-radius: 14px; background: #fffaf0; color: #1d1830; box-shadow: inset 0 0 0 2px #6b4cff; }
+  .chip label { display: block; font-weight: 800; font-size: 13px; color: #3a3352; }
+  .chip input { display: block; width: 100%; margin-top: 5px; padding: 10px 11px; border-radius: 9px; border: 2px solid #d9d2c3; font: 600 16px var(--font); outline: none; }
+  .chip input:focus { border-color: #6b4cff; }
+  .title-chip { width: min(420px, 90vw); text-align: center; color: #fff; font: 800 28px/1.1 var(--font); text-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .title-chip small { display: block; font: 600 14px var(--font); color: #cbbfff; margin-top: 6px; text-shadow: none; }
+  .terms { height: 150px; overflow-y: auto; padding: 10px 12px; border-radius: 10px; background: #f2ece0; font: 13px/1.5 var(--font); color: #4a4362; margin-bottom: 12px; border: 1px solid #e2dacb; }
+  .terms p { margin: 0 0 8px; }
+  .terms .end { font-weight: 800; color: #1d1830; }
+  .check { display: flex !important; align-items: center; gap: 10px; font-size: 15px !important; cursor: pointer; padding: 10px 12px; border-radius: 10px; background: #f2ece0; }
+  .check input { width: 22px; height: 22px; accent-color: #6b4cff; margin: 0; }
+  .check.disabled { opacity: .45; cursor: not-allowed; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .decline { appearance: none; border: 0; padding: 13px; border-radius: 12px; background: #1fbf75; color: #fff; font: 800 16px var(--font); cursor: pointer; box-shadow: 0 5px 0 #138a53; }
+  .robot { display: flex; align-items: center; gap: 12px; padding: 14px; border: 2px solid #d9d2c3; border-radius: 12px; margin-bottom: 14px; background: #fff; font-weight: 700; }
+  .robot input { width: 26px; height: 26px; accent-color: #1fbf75; margin: 0; }
+  .robot .logo { margin-left: auto; font: 700 10px var(--mono); color: #8a83a3; text-align: center; }
+
+  /* HUD (normal DOM above the canvas) */
+  .hud { position: fixed; z-index: 1500; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 9px 16px; border-radius: 999px; background: rgba(15,12,28,.72); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.12); font: 700 14px var(--mono); pointer-events: none; opacity: 0; transition: opacity .3s; }
+  .hud.show { opacity: 1; }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.2); }
+  .dots i.done { background: #74f0b3; }
+  .dots i.cur { background: #ffd23f; box-shadow: 0 0 0 3px rgba(255,210,63,.25); }
+  .speed { position: fixed; z-index: 1500; left: 50%; bottom: 66px; transform: translateX(-50%); width: 240px; font: 700 11px var(--mono); color: #cbbfff; text-align: center; display: none; pointer-events: none; }
+  .speed .bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.12); margin-top: 5px; overflow: hidden; position: relative; }
+  .speed .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #74f0b3, #ffd23f 60%, #ff3d6e); border-radius: 99px; }
+  .speed .bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; }
+</style>
+</head>
+<body>
+<main id="root" aria-label="Forma e Pamundur"></main>
+
+<div class="hud" id="hud"><span id="clock">0:00.0</span><span class="dots" id="dots"></span><span id="fails">✖ 0</span></div>
+<div class="speed" id="speed"><span>HAND SPEED</span><div class="bar"><i id="speedFill"></i><b id="speedMark"></b></div></div>
+
+<section class="screen show" id="intro">
+  <div class="panel">
+    <h1>The Impossible Form</h1>
+    <p>7 steps. 1 form. 0 logic. The form is real: type, click, use Tab. The problem is it doesn't want to be filled in.</p>
+    <div class="btn-row"><button class="btn" id="startBtn">Start registration</button></div>
+    <p class="small" id="bestIntro" style="margin-top:16px"></p>
+  </div>
+</section>
+<section class="screen" id="win">
+  <div class="panel">
+    <h1>You're registered! 🎉</h1>
+    <p>Your time:</p>
+    <div class="big" id="winTime">0:00.0</div>
+    <p class="small" id="winMeta"></p>
+    <div class="btn-row"><button class="btn" id="shareBtn">Challenge friends</button><button class="btn ghost" id="againBtn">Play again</button></div>
+  </div>
+</section>
+
+<script>
+/* hic-core.js — shared engine for the HTML-in-Canvas games.
+ *
+ * Renders real, interactive HTML elements ("sprites") inside a <canvas> using the
+ * HTML-in-Canvas API (content="drawable", drawElementImage, paint event,
+ * updateElementGeometry). Where the API is missing, the very same sprites are
+ * positioned as normal DOM with CSS transforms and SVG filters, so every game is
+ * fully playable in any modern browser.
+ *
+ * Notes learned while testing Chrome 158:
+ *  - drawElementImage(el, dx, dy) without a size draws at snapshot (device) pixels,
+ *    so we always pass the CSS width/height as the destination size.
+ *  - Source rects are in the element's CSS pixels.
+ *  - Automatic geometry is misaligned when canvas pixels != CSS pixels (DPR 2), so we
+ *    pass preserveElementGeometry:true and call updateElementGeometry ourselves with a
+ *    CSS-pixel DOMMatrix. That keeps clicks, typing and focus exactly on the drawing.
+ */
+(() => {
+  'use strict';
+  const qs = new URLSearchParams(location.search);
+  const CP = typeof HTMLCanvasElement !== 'undefined' ? HTMLCanvasElement.prototype : {};
+  const C2 = typeof CanvasRenderingContext2D !== 'undefined' ? CanvasRenderingContext2D.prototype : {};
+  const api2D = ('content' in CP || 'layoutsubtree' in CP) && 'drawElementImage' in C2 &&
+    'requestPaint' in CP && 'updateElementGeometry' in CP;
+  const GL2 = typeof WebGL2RenderingContext !== 'undefined' ? WebGL2RenderingContext.prototype : {};
+  const apiGL = api2D && ('texElementSubImage2D' in GL2 || 'texElementImage2D' in GL2);
+  const forced = qs.has('fallback');
+
+  const HIC = {
+    api2D, apiGL,
+    native: api2D && !forced,
+    nativeGL: apiGL && !forced && !qs.has('no-webgl'),
+    lang: 'en', // English-only build
+    muted: localStorage.getItem('hic-muted') === '1',
+    pointer: { x: -9999, y: -9999, down: false, moved: 0, vx: 0, vy: 0 },
+  };
+  window.HIC = HIC;
+
+  /* ---------------- small math helpers ---------------- */
+  HIC.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  HIC.lerp = (a, b, t) => a + (b - a) * t;
+  HIC.rand = (a, b) => a + Math.random() * (b - a);
+  HIC.pick = arr => arr[(Math.random() * arr.length) | 0];
+  HIC.shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+  HIC.ease = { outBack: t => { const c = 1.70158, c3 = c + 1; return 1 + c3 * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }, outCubic: t => 1 - Math.pow(1 - t, 3), inOut: t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2 };
+  // critically-damped-ish spring step; returns [value, velocity]
+  HIC.spring = (x, v, target, k, d, dt) => { const a = -k * (x - target) - d * v; v += a * dt; x += v * dt; return [x, v]; };
+
+  /* ---------------- i18n ---------------- */
+  HIC.t = obj => (obj == null ? '' : typeof obj === 'string' ? obj : (obj[HIC.lang] ?? obj.sq ?? ''));
+  HIC.setLang = l => { HIC.lang = l; localStorage.setItem('hic-lang', l); document.documentElement.lang = l; document.dispatchEvent(new CustomEvent('hic-lang')); };
+  document.documentElement.lang = HIC.lang;
+
+  /* ---------------- pointer tracking ---------------- */
+  let lastPT = performance.now();
+  addEventListener('pointermove', e => {
+    const now = performance.now(), dt = Math.max(1, now - lastPT) / 1000; lastPT = now;
+    HIC.pointer.vx = (e.clientX - HIC.pointer.x) / dt; HIC.pointer.vy = (e.clientY - HIC.pointer.y) / dt;
+    HIC.pointer.x = e.clientX; HIC.pointer.y = e.clientY; HIC.pointer.moved++; HIC.pointer.type = e.pointerType;
+  }, { passive: true, capture: true });
+  addEventListener('pointerdown', e => { HIC.pointer.down = true; HIC.pointer.type = e.pointerType; HIC.pointer.x = e.clientX; HIC.pointer.y = e.clientY; HIC.audio(); }, { capture: true });
+  addEventListener('pointerup', () => { HIC.pointer.down = false; }, { capture: true });
+  addEventListener('keydown', () => HIC.audio(), { capture: true, once: true });
+
+  /* ---------------- audio (tiny WebAudio synth, no assets) ---------------- */
+  let AC = null, master = null;
+  HIC.audio = () => {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return AC; }
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .35; master.connect(AC.destination); } catch (e) { AC = null; }
+    return AC;
+  };
+  function tone(type, f0, f1, dur, vol = .5, delay = 0) {
+    const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
+  }
+  function noise(dur, vol, filterType, f0, f1, delay = 0) {
+    const t = AC.currentTime + delay, len = Math.ceil(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = buf; f.type = filterType; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); f.Q.value = 1.2;
+    g.gain.value = vol; s.connect(f).connect(g).connect(master); s.start(t);
+  }
+  HIC.sfx = name => {
+    if (HIC.muted || !HIC.audio()) return;
+    try {
+      switch (name) {
+        case 'click': tone('square', 660, 880, .06, .25); break;
+        case 'tick': tone('sine', 1800, 1500, .03, .15); break;
+        case 'type': tone('triangle', HIC.rand(900, 1400), 700, .035, .12); break;
+        case 'pop': tone('sine', 300, 900, .12, .45); break;
+        case 'boing': tone('sine', 180, 520, .25, .4); tone('sine', 520, 260, .2, .25, .12); break;
+        case 'whoosh': noise(.35, .5, 'bandpass', 300, 2400); break;
+        case 'fail': tone('sawtooth', 320, 70, .45, .3); tone('square', 160, 50, .5, .15, .05); break;
+        case 'good': tone('triangle', 660, 660, .09, .35); tone('triangle', 990, 990, .14, .35, .08); break;
+        case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone('triangle', f, f, .22, .35, i * .09)); break;
+        case 'glass': noise(.5, .9, 'highpass', 2500, 6000); for (let i = 0; i < 7; i++) tone('sine', HIC.rand(2500, 5200), HIC.rand(2000, 4000), HIC.rand(.08, .3), .12, HIC.rand(0, .25)); break;
+        case 'buzz': tone('sawtooth', 110, 105, .25, .25); break;
+        case 'warn': tone('square', 440, 440, .08, .2); tone('square', 440, 440, .08, .2, .14); break;
+      }
+    } catch (e) { /* audio is best-effort */ }
+  };
+  HIC.setMuted = m => { HIC.muted = m; localStorage.setItem('hic-muted', m ? '1' : '0'); };
+
+  /* ---------------- particles ---------------- */
+  class Particles {
+    constructor() { this.list = []; }
+    emit(x, y, o = {}) {
+      const n = o.n ?? 30, colors = o.colors ?? ['#ff3d6e', '#ffd23f', '#3dd6ff', '#7cff6b', '#b06bff'];
+      for (let i = 0; i < n; i++) {
+        const a = o.angle != null ? o.angle + HIC.rand(-(o.spread ?? Math.PI), (o.spread ?? Math.PI)) : HIC.rand(0, Math.PI * 2);
+        const sp = HIC.rand(.3, 1) * (o.speed ?? 500);
+        this.list.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: HIC.rand(.6, 1) * (o.life ?? 1.4), size: HIC.rand(.6, 1.2) * (o.size ?? 7), color: HIC.pick(colors), rot: HIC.rand(0, 6.28), vr: HIC.rand(-12, 12), g: o.gravity ?? 900, shape: o.shape ?? 'confetti', drag: o.drag ?? 1.2 });
+      }
+    }
+    update(dt) {
+      for (const p of this.list) { p.life += dt; p.vx -= p.vx * p.drag * dt; p.vy += p.g * dt - p.vy * p.drag * dt * .3; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; }
+      this.list = this.list.filter(p => p.life < p.max);
+    }
+    draw(ctx) {
+      for (const p of this.list) {
+        const k = 1 - p.life / p.max; ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = p.color;
+        if (p.shape === 'confetti') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.rot * 1.7)); ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); }
+        else if (p.shape === 'spark') { ctx.strokeStyle = p.color; ctx.lineWidth = p.size / 3; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .03, p.y - p.vy * .03); ctx.stroke(); }
+        else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * k * .6 + .5, 0, 6.283); ctx.fill(); }
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  HIC.Particles = Particles;
+
+  /* ---------------- sprites ---------------- */
+  let spriteId = 0;
+  class Sprite {
+    constructor(stage, el, p = {}) {
+      this.stage = stage; this.el = el; this.id = ++spriteId;
+      Object.assign(this, { x: 0, y: 0, rot: 0, sx: 1, sy: 1, skew: 0, alpha: 1, z: 0, visible: true, interactive: true, shadow: null, radius: 14, ink: 0, wave: null, melt: null, glitch: 0, shards: null }, p);
+      this.vx = 0; this.vy = 0; this.vr = 0;
+    }
+    get w() { return this.el.offsetWidth; }
+    get h() { return this.el.offsetHeight; }
+    /** CSS-pixel matrix: element border-box (0,0)-(w,h) -> stage coordinates. */
+    matrix(base = this.stage.base) {
+      return base.translate(this.x, this.y).rotate(this.rot * 57.29578).skewX(this.skew * 57.29578).scale(this.sx, this.sy).translate(-this.w / 2, -this.h / 2);
+    }
+    /** map a stage point into the element's local (0..w, 0..h) space */
+    toLocal(px, py) { const m = this.matrix(new DOMMatrix()).inverse(); const p = m.transformPoint(new DOMPoint(px, py)); return [p.x, p.y]; }
+    contains(px, py, pad = 0) { const [lx, ly] = this.toLocal(px, py); return lx >= -pad && ly >= -pad && lx <= this.w + pad && ly <= this.h + pad; }
+    shatter(ix, iy, o = {}) {
+      // ix,iy: impact point in stage coordinates (defaults to center)
+      const w = this.w, h = this.h, cols = o.cols ?? 5, rows = o.rows ?? 4;
+      const [lx, ly] = ix == null ? [w / 2, h / 2] : this.toLocal(ix, iy);
+      const P = [];
+      for (let r = 0; r <= rows; r++) { P.push([]); for (let c = 0; c <= cols; c++) {
+        const edgeX = c === 0 || c === cols, edgeY = r === 0 || r === rows;
+        P[r].push([c / cols * w + (edgeX ? 0 : HIC.rand(-.35, .35) * w / cols), r / rows * h + (edgeY ? 0 : HIC.rand(-.35, .35) * h / rows)]);
+      } }
+      const shards = [], power = o.power ?? 520;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const a = P[r][c], b = P[r][c + 1], d = P[r + 1][c], e = P[r + 1][c + 1];
+        const tris = Math.random() < .5 ? [[a, b, e], [a, e, d]] : [[a, b, d], [b, e, d]];
+        for (const pts of tris) {
+          const cx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3, cy = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
+          const dx = cx - lx, dy = cy - ly, dist = Math.hypot(dx, dy) + 20, f = power * (60 / dist + .35) * HIC.rand(.6, 1.2);
+          shards.push({ pts, cx, cy, ox: 0, oy: 0, vx: dx / dist * f + HIC.rand(-60, 60), vy: dy / dist * f - HIC.rand(80, 260), rot: 0, vr: HIC.rand(-7, 7), alpha: 1 });
+        }
+      }
+      this.shards = shards; this.shardBase = this.matrix(new DOMMatrix()); this.shardT = 0; this.shardGravity = o.gravity ?? 1400;
+      this.shardFade = o.fade ?? 1.6;
+      this.stage._onShatter(this);
+    }
+    restore() { this.shards = null; this.stage._onRestore(this); }
+  }
+  HIC.Sprite = Sprite;
+
+  /* ---------------- stage ---------------- */
+  class Stage {
+    /**
+     * root: positioned container that fills the play area.
+     * hooks: update(dt, t), bg(ctx, w, h, t), fg(ctx, w, h, t)
+     */
+    constructor(root, hooks = {}) {
+      this.root = root; this.hooks = hooks; this.sprites = []; this.t = 0; this.frames = 0;
+      this.shake = 0; this.base = new DOMMatrix(); this.particles = new Particles(); this.native = HIC.native;
+      this.dpr = Math.min(2, window.devicePixelRatio || 1); this.paused = false;
+      root.classList.add('hic-root');
+      this._measure();
+      this.native ? this._initNative() : this._initFallback();
+      new ResizeObserver(() => this._resize()).observe(root);
+    }
+    _measure() { this.w = this.root.clientWidth; this.h = this.root.clientHeight; }
+    _sizeCanvas(c) { c.width = Math.round(this.w * this.dpr); c.height = Math.round(this.h * this.dpr); }
+    _resize() {
+      this._measure(); this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (this.canvas) this._sizeCanvas(this.canvas);
+      if (this.bgCanvas) { this._sizeCanvas(this.bgCanvas); this._sizeCanvas(this.fgCanvas); }
+      this.hooks.resize?.(this.w, this.h);
+    }
+    _initNative() {
+      const c = this.canvas = document.createElement('canvas');
+      c.className = 'hic-canvas'; c.setAttribute('content', 'drawable'); c.setAttribute('layoutsubtree', '');
+      this.root.appendChild(c); this._sizeCanvas(c);
+      this.ctx = c.getContext('2d');
+      this.layer = c;
+      let last = performance.now();
+      c.onpaint = () => {
+        const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+        try { this._step(dt); this._renderNative(); }
+        catch (err) { console.warn('[HIC] native render failed, switching to fallback', err); this._switchToFallback(); return; }
+        c.requestPaint();
+      };
+      c.requestPaint();
+      // Watchdog: API present but paint never fires (flag half-enabled, old build...) → fallback.
+      const arm = () => setTimeout(() => { if (this.native && this.frames === 0 && !document.hidden) this._switchToFallback(); }, 1500);
+      document.hidden ? document.addEventListener('visibilitychange', arm, { once: true }) : arm();
+    }
+    _initFallback() {
+      this.native = false; this.root.classList.add('hic-fallback');
+      const mk = cls => { const c = document.createElement('canvas'); c.className = cls; this.root.appendChild(c); this._sizeCanvas(c); return c; };
+      this.bgCanvas = mk('hic-bg');
+      this.layer = document.createElement('div'); this.layer.className = 'hic-layer'; this.root.appendChild(this.layer);
+      this.fgCanvas = mk('hic-fg');
+      this.bgCtx = this.bgCanvas.getContext('2d'); this.fgCtx = this.fgCanvas.getContext('2d');
+      this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      this.svg.setAttribute('class', 'hic-svgdefs'); this.svg.setAttribute('aria-hidden', 'true');
+      this.root.appendChild(this.svg);
+      let last = performance.now();
+      const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; this._step(dt); this._renderFallback(); requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    }
+    _switchToFallback() {
+      if (!this.native) return;
+      const c = this.canvas; c.onpaint = null; this.native = false; HIC.native = false;
+      const els = this.sprites.map(s => s.el);
+      this.canvas = null; this.ctx = null;
+      this._initFallback();
+      els.forEach(el => this.layer.appendChild(el));
+      c.remove();
+      document.dispatchEvent(new CustomEvent('hic-mode'));
+    }
+    add(el, props = {}) {
+      el.classList.add('hic-sprite'); el.setAttribute('drawable', '');
+      (this.native ? this.canvas : this.layer).appendChild(el);
+      const s = new Sprite(this, el, props); this.sprites.push(s); return s;
+    }
+    remove(s) {
+      this.sprites = this.sprites.filter(x => x !== s);
+      if (this.native) { try { this.canvas.clearElementGeometry(s.el); } catch (e) {} }
+      s._clones?.forEach(c => c.remove()); s.el.remove();
+    }
+    clear() { [...this.sprites].forEach(s => this.remove(s)); }
+    _step(dt) {
+      if (this.paused) dt = 0;
+      this.t += dt; this.frames++;
+      this.hooks.update?.(dt, this.t);
+      this.particles.update(dt);
+      for (const s of this.sprites) if (s.shards) {
+        s.shardT += dt;
+        for (const sh of s.shards) { sh.vy += s.shardGravity * dt; sh.vx *= 1 - .4 * dt; sh.ox += sh.vx * dt; sh.oy += sh.vy * dt; sh.rot += sh.vr * dt; sh.alpha = HIC.clamp(1 - (s.shardT - s.shardFade * .5) / (s.shardFade * .5), 0, 1); }
+      }
+      this.shake = Math.max(0, this.shake - dt * 30);
+      const a = this.shake, t = this.t;
+      this.base = new DOMMatrix().translate(Math.sin(t * 91) * a, Math.cos(t * 73) * a);
+    }
+    _sorted() { return [...this.sprites].sort((a, b) => a.z - b.z); }
+
+    /* ---------- native renderer: everything is drawn into one 2D canvas ---------- */
+    _renderNative() {
+      const ctx = this.ctx, c = this.canvas, d = this.dpr, W = this.w, H = this.h, base = this.base;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      this.hooks.bg?.(ctx, W, H, this.t);
+      const D = new DOMMatrix().scale(d);
+      for (const s of this._sorted()) {
+        const el = s.el, w = s.w, h = s.h;
+        if (!s.visible || s.alpha <= 0.001 || !w || !h) { this._clearGeom(s); continue; }
+        const M = s.shards ? s.shardBase : s.matrix(base);
+        ctx.save(); ctx.globalAlpha = s.alpha;
+        if (s.shards) { this._drawShardsNative(s, D, base); ctx.restore(); this._clearGeom(s); continue; }
+        ctx.setTransform(D.multiply(M));
+        if (s.shadow) { ctx.save(); ctx.shadowColor = s.shadow.color || 'rgba(0,0,0,.35)'; ctx.shadowBlur = (s.shadow.blur ?? 30) * d; ctx.shadowOffsetY = (s.shadow.y ?? 12) * d; ctx.fillStyle = s.shadow.fill || '#000'; ctx.beginPath(); ctx.roundRect(4, 4, w - 8, h - 8, s.radius); ctx.fill(); ctx.restore(); }
+        const o = { preserveElementGeometry: true };
+        if (s.wave && s.wave.amp > .05) {
+          const { amp, freq = .045, speed = 6, step = 3 } = s.wave;
+          for (let y = 0; y < h; y += step) { const sh = Math.min(step, h - y), off = amp * Math.sin(y * freq + this.t * speed) * (s.wave.taper ? (y / h) : 1); ctx.drawElementImage(el, 0, y, w, sh, off, y, w, sh + .6, o); }
+        } else if (s.melt && s.melt.amt > .01) {
+          const amt = s.melt.amt, step = 4, seed = s.melt.seed || (s.melt.seed = Math.random() * 100);
+          for (let x = 0; x < w; x += step) {
+            const sw = Math.min(step, w - x), n = (Math.sin(x * .05 + seed) + Math.sin(x * .017 + seed * 2.1) * .8 + Math.sin(x * .11 + this.t * 1.3) * .12 + 2) / 4;
+            const drip = amt * h * 1.4 * n * n; ctx.drawElementImage(el, x, 0, sw, h, x, drip * .35, sw + .6, h + drip, o);
+          }
+        } else if (s.glitch > .02) {
+          const g = s.glitch; let y = 0;
+          while (y < h) { const bh = HIC.rand(4, 26), sh = Math.min(bh, h - y), off = Math.random() < g ? HIC.rand(-40, 40) * g : 0; ctx.drawElementImage(el, 0, y, w, sh, off, y, w, sh, o); y += bh; }
+          if (Math.random() < g * .6) { ctx.globalAlpha *= .35; ctx.globalCompositeOperation = 'lighter'; ctx.drawElementImage(el, HIC.rand(-8, 8) * g, 0, w, h, o); ctx.globalCompositeOperation = 'source-over'; }
+        } else if (s.ink) {
+          // include ink overflow (outer box-shadows, glows) by drawing an outset source rect
+          const k = s.ink; ctx.drawElementImage(el, -k, -k, w + 2 * k, h + 2 * k, -k, -k, w + 2 * k, h + 2 * k, o);
+        } else {
+          ctx.drawElementImage(el, 0, 0, w, h, o);
+        }
+        ctx.restore();
+        if (s.interactive) { try { c.updateElementGeometry(el, { canvasTransform: M }); s._geom = true; } catch (e) {} }
+        else this._clearGeom(s);
+      }
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      this.particles.draw(ctx);
+      this.hooks.fg?.(ctx, W, H, this.t);
+    }
+    _clearGeom(s) { if (s._geom) { try { this.canvas.clearElementGeometry(s.el); } catch (e) {} s._geom = false; } }
+    _drawShardsNative(s, D, base) {
+      const ctx = this.ctx, el = s.el, w = s.w, h = s.h;
+      for (const sh of s.shards) {
+        if (sh.alpha <= 0) continue;
+        const M = base.multiply(s.shardBase).translate(sh.cx + sh.ox, sh.cy + sh.oy).rotate(sh.rot * 57.3).translate(-sh.cx, -sh.cy);
+        ctx.setTransform(D.multiply(M)); ctx.globalAlpha = sh.alpha * s.alpha;
+        ctx.save(); ctx.beginPath(); ctx.moveTo(...sh.pts[0]); ctx.lineTo(...sh.pts[1]); ctx.lineTo(...sh.pts[2]); ctx.closePath(); ctx.clip();
+        ctx.drawElementImage(el, 0, 0, w, h, { preserveElementGeometry: true });
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(...sh.pts[0]); ctx.lineTo(...sh.pts[1]); ctx.lineTo(...sh.pts[2]); ctx.closePath(); ctx.stroke();
+      }
+    }
+
+    /* ---------- fallback renderer: same sprites as positioned DOM ---------- */
+    _renderFallback() {
+      const W = this.w, H = this.h, d = this.dpr;
+      for (const [c, hook] of [[this.bgCtx, 'bg'], [this.fgCtx, 'fg']]) {
+        c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.setTransform(d, 0, 0, d, 0, 0);
+        if (hook === 'fg') this.particles.draw(c);
+        this.hooks[hook]?.(c, W, H, this.t);
+      }
+      for (const s of this.sprites) {
+        const st = s.el.style;
+        const hidden = !s.visible || s.alpha <= .001 || !!s.shards;
+        st.visibility = hidden ? 'hidden' : 'visible';
+        st.opacity = s.alpha; st.zIndex = 10 + Math.round(s.z);
+        st.pointerEvents = s.interactive && !hidden ? '' : 'none';
+        st.transform = s.matrix(this.base).toString();
+        st.boxShadow = s.shadow ? `0 ${s.shadow.y ?? 12}px ${s.shadow.blur ?? 30}px ${s.shadow.color || 'rgba(0,0,0,.35)'}` : '';
+        // effects via SVG filters
+        let filter = '';
+        if (s.wave && s.wave.amp > .05) filter = this._svgFilter(s, 'wave', s.wave.amp);
+        else if (s.melt && s.melt.amt > .01) { filter = this._svgFilter(s, 'melt', s.melt.amt * 40); st.transform = s.matrix(this.base).translate(0, s.melt.amt * s.h * .2).scale(1, 1 + s.melt.amt * .7).toString(); }
+        else if (s.glitch > .02) { const g = s.glitch * 6; filter = `drop-shadow(${g}px 0 0 rgba(255,0,80,.75)) drop-shadow(${-g}px 0 0 rgba(0,220,255,.75))`; st.transform = s.matrix(this.base).translate(Math.random() < s.glitch ? HIC.rand(-14, 14) * s.glitch : 0, 0).toString(); }
+        st.filter = filter;
+        if (s.shards) this._renderShardClones(s); else if (s._clones) { s._clones.forEach(c => c.remove()); s._clones = null; }
+      }
+    }
+    _svgFilter(s, kind, amount) {
+      const id = `hic-f-${s.id}-${kind}`;
+      let f = this.svg.querySelector('#' + id);
+      if (!f) {
+        f = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
+        f.id = id; f.setAttribute('x', '-20%'); f.setAttribute('y', '-20%'); f.setAttribute('width', '140%'); f.setAttribute('height', kind === 'melt' ? '200%' : '140%');
+        f.innerHTML = `<feTurbulence type="${kind === 'melt' ? 'fractalNoise' : 'turbulence'}" baseFrequency="${kind === 'melt' ? '0.04 0.004' : '0.001 0.05'}" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/>`;
+        this.svg.appendChild(f);
+      }
+      const disp = f.lastElementChild, turb = f.firstElementChild;
+      disp.setAttribute('scale', (amount * (kind === 'wave' ? 2.2 : 1)).toFixed(1));
+      if (kind === 'wave') turb.setAttribute('baseFrequency', `0.001 ${(0.03 + 0.02 * Math.sin(this.t * 3)).toFixed(4)}`);
+      return `url(#${id})`;
+    }
+    _onShatter(s) {
+      s.el.inert = true;
+      if (this.native) return;
+      s._clones?.forEach(c => c.remove());
+      const srcFields = s.el.querySelectorAll('input,textarea,select');
+      s._clones = s.shards.map(sh => {
+        const c = s.el.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+        c.inert = true; c.classList.add('hic-shard');
+        c.querySelectorAll('input,textarea,select').forEach((n, i) => { const src = srcFields[i]; if (!src) return; if ('checked' in src) n.checked = src.checked; n.value = src.value; });
+        c.style.clipPath = `polygon(${sh.pts.map(p => `${p[0]}px ${p[1]}px`).join(',')})`;
+        c.style.width = s.w + 'px'; c.style.height = s.h + 'px';
+        this.layer.appendChild(c); return c;
+      });
+    }
+    _renderShardClones(s) {
+      if (!s._clones) return;
+      s.shards.forEach((sh, i) => {
+        const c = s._clones[i]; if (!c) return;
+        c.style.transform = this.base.multiply(s.shardBase).translate(sh.cx + sh.ox, sh.cy + sh.oy).rotate(sh.rot * 57.3).translate(-sh.cx, -sh.cy).toString();
+        c.style.opacity = sh.alpha * s.alpha; c.style.zIndex = 10 + Math.round(s.z);
+      });
+    }
+    _onRestore(s) { s.el.inert = false; s._clones?.forEach(c => c.remove()); s._clones = null; }
+  }
+  HIC.Stage = Stage;
+
+  /* ---------------- UI helpers ---------------- */
+  HIC.toast = (msg, ms = 2200) => {
+    let t = document.querySelector('.hic-toast');
+    if (!t) { t = document.createElement('div'); t.className = 'hic-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms);
+  };
+  HIC.share = async (text) => {
+    const url = location.href.split('?')[0];
+    try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); HIC.toast(HIC.t({ sq: 'U kopjua! Ngjite ku të duash 📋', en: 'Copied! Paste it anywhere 📋' })); }
+    catch (e) { prompt(HIC.t({ sq: 'Kopjoje:', en: 'Copy this:' }), text + ' ' + url); }
+  };
+  /** Top bar: mode badge, language toggle, mute toggle. */
+  HIC.topbar = (title) => {
+    const bar = document.createElement('div'); bar.className = 'hic-topbar';
+    bar.innerHTML = `<a class="hic-home" href="index.html" aria-label="Home">◂</a><span class="hic-title"></span><span class="hic-mode" tabindex="0"></span><span class="hic-sp"></span><button class="hic-mute" type="button" aria-label="Sound on/off"></button>`;
+    document.body.appendChild(bar);
+    const render = () => {
+      bar.querySelector('.hic-title').textContent = HIC.t(title);
+      const m = bar.querySelector('.hic-mode');
+      m.classList.toggle('on', HIC.native);
+      m.textContent = HIC.native ? 'HTML-in-Canvas ✓' : HIC.t({ sq: 'Modaliteti CSS', en: 'CSS mode' });
+      m.title = HIC.native ? HIC.t({ sq: 'Formularët vizatohen brenda <canvas> me HTML-in-Canvas API, por mbeten të vërtetë: mund të shkruash, klikosh dhe përdorësh Tab.', en: 'The forms are drawn inside <canvas> with the HTML-in-Canvas API and stay real: you can type, click and Tab.' })
+        : HIC.t({ sq: 'Ky shfletues nuk e ka HTML-in-Canvas API, prandaj efektet bëhen me CSS. Për versionin e plotë: Chrome me chrome://flags/#canvas-draw-element', en: 'This browser lacks the HTML-in-Canvas API, so effects use CSS. For the full version: Chrome with chrome://flags/#canvas-draw-element' });
+      bar.querySelector('.hic-mute').textContent = HIC.muted ? '🔇' : '🔊';
+    };
+    bar.querySelector('.hic-mute').onclick = () => { HIC.setMuted(!HIC.muted); render(); };
+    bar.querySelector('.hic-mode').onclick = () => HIC.toast(bar.querySelector('.hic-mode').title, 5000);
+    document.addEventListener('hic-lang', render); document.addEventListener('hic-mode', render);
+    render(); return bar;
+  };
+  /** Write all [data-sq]/[data-en] texts and placeholders for the current language. */
+  HIC.applyLang = (root = document) => {
+    const all = sel => [...(root.matches?.(sel) ? [root] : []), ...root.querySelectorAll(sel)];
+    all('[data-sq]').forEach(n => { n.textContent = n.dataset[HIC.lang] ?? n.dataset.sq; });
+    all('[data-ph-sq]').forEach(n => { n.placeholder = HIC.lang === 'en' ? n.dataset.phEn : n.dataset.phSq; });
+    all('[data-al-sq]').forEach(n => { n.setAttribute('aria-label', HIC.lang === 'en' ? n.dataset.alEn : n.dataset.alSq); });
+  };
+  HIC.fmtTime = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(1).padStart(4, '0')}`; };
+  HIC.best = (key, value, lowerIsBetter) => {
+    const k = 'hic-best-' + key, old = parseFloat(localStorage.getItem(k));
+    if (value == null) return isNaN(old) ? null : old;
+    const better = isNaN(old) || (lowerIsBetter ? value < old : value > old);
+    if (better) localStorage.setItem(k, value);
+    return better;
+  };
+})();
+</script>
+<script>
+(() => {
+'use strict';
+const L = (sq, en) => ({ sq, en });
+const T = HIC.t;
+const $ = s => document.querySelector(s);
+const root = $('#root');
+HIC.topbar(L('Forma e Pamundur', 'The Impossible Form'));
+
+/* ---------------- background + stamps ---------------- */
+const stamps = [];
+function stamp(text, color, x, y) { stamps.push({ text, color, x, y, rot: HIC.rand(-.25, .15), t: 0 }); }
+const papers = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), r: HIC.rand(0, 6), s: HIC.rand(.5, 1.2), v: HIC.rand(6, 18) }));
+const FONT = getComputedStyle(document.body).fontFamily;
+function bg(ctx, W, H, t) {
+  const g = ctx.createRadialGradient(W / 2, H * .35, 50, W / 2, H / 2, Math.max(W, H) * .8);
+  g.addColorStop(0, '#2c2452'); g.addColorStop(1, '#120f22'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.05)';
+  const gs = 28, off = (t * 8) % gs;
+  for (let x = -gs; x < W + gs; x += gs) for (let y = -gs; y < H + gs; y += gs) ctx.fillRect(x + off, y + off, 2, 2);
+  // drifting paper sheets
+  for (const p of papers) {
+    const y = ((p.y * H + t * p.v) % (H + 120)) - 60, x = p.x * W + Math.sin(t * .3 + p.r) * 30;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(p.r + t * .05); ctx.scale(p.s, p.s);
+    ctx.fillStyle = 'rgba(255,250,240,.045)'; ctx.fillRect(-30, -40, 60, 80);
+    ctx.fillStyle = 'rgba(255,250,240,.06)'; for (let i = 0; i < 5; i++) ctx.fillRect(-20, -28 + i * 12, 40 - (i % 2) * 14, 3);
+    ctx.restore();
+  }
+  if (state.running) { ctx.font = '900 ' + Math.min(W, H) * .5 + 'px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(state.level + 1, W / 2, H / 2); }
+}
+function fg(ctx, W, H, dtT) {
+  for (const s of stamps) {
+    const k = s.t < .16 ? HIC.ease.outCubic(s.t / .16) : 1, sc = 2.4 - 1.4 * k, a = s.t > 1.1 ? Math.max(0, 1 - (s.t - 1.1) / .4) : Math.min(1, s.t / .08);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.scale(sc, sc);
+    ctx.font = '900 34px ' + FONT; const tw = ctx.measureText(s.text).width + 36;
+    ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = 5; ctx.beginPath(); ctx.roundRect(-tw / 2, -30, tw, 60, 10); ctx.stroke();
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-tw / 2 + 6, -24, tw - 12, 48, 6); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.text, 0, 2); ctx.restore();
+  }
+}
+
+/* ---------------- stage + game state ---------------- */
+const state = { running: false, level: 0, time: 0, fails: 0, lv: null, sprites: [], leaving: [] };
+const stage = new HIC.Stage(root, { update, bg, fg });
+
+function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); const n = d.firstElementChild; HIC.applyLang(n); return n; }
+const t2 = (sq, en) => `data-sq="${sq}" data-en="${en}"`;
+const head = n => `<div class="card-head"><span class="step"><span ${t2('Hapi', 'Step')}></span> ${n}/7</span><span ${t2('Zyra e Regjistrimit', 'Registration Office')}></span></div>`;
+
+function addCard(html, props = {}) {
+  const s = stage.add(el(html), Object.assign({ x: stage.w / 2, y: stage.h + 300, shadow: { blur: 40, y: 18, color: 'rgba(0,0,0,.45)', fill: '#fffaf0' }, radius: 18 }, props));
+  s.tx = props.tx ?? stage.w / 2; s.ty = props.ty ?? stage.h / 2; s.enter = 0; state.sprites.push(s); return s;
+}
+function err(msg) {
+  const box = state.lv.card?.el.querySelector('.err'); if (box) box.textContent = T(msg);
+  state.fails++; $('#fails').textContent = '✖ ' + state.fails;
+  HIC.sfx('buzz'); stage.shake = 10;
+  for (const s of state.sprites) s.vr += HIC.rand(-2, 2);
+  stamp(T(L('REFUZUAR', 'DENIED')), '#ff3d6e', stage.w / 2 + HIC.rand(-80, 80), stage.h * .2 + HIC.rand(0, 40));
+}
+function focusFirst(s) { setTimeout(() => s.el.querySelector('input,select')?.focus({ preventScroll: true }), 450); }
+function center(s, dy = 0) { s.tx = stage.w / 2; s.ty = stage.h / 2 + dy; }
+
+/* ---------------- the 7 levels ---------------- */
+const LEVELS = [
+  { // 1. runaway button
+    setup(lv) {
+      lv.card = addCard(`<form class="card">${head(1)}<h2 ${t2('Si quhesh?', "What's your name?")}></h2><p class="sub" ${t2('Shkruaje emrin dhe shtyp “Vazhdo”. Kaq e thjeshtë.', 'Type your name and press “Continue”. That simple.')}></p>
+        <label><span ${t2('Emri i plotë', 'Full name')}></span><input type="text" name="name" autocomplete="off" maxlength="40"></label><div class="err" aria-live="polite"></div></form>`);
+      lv.btn = stage.add(el(`<button class="next runner" type="button" ${t2('Vazhdo →', 'Continue →')}></button>`), { x: stage.w / 2, y: stage.h + 200, z: 5, shadow: { blur: 20, y: 8, color: 'rgba(0,0,0,.4)', fill: '#6b4cff' }, radius: 12 });
+      lv.btn.ink = 14; state.sprites.push(lv.btn); lv.btn.tx = stage.w / 2; lv.btn.ty = stage.h / 2 + 150; lv.btn.enter = 0;
+      center(lv.card, -40); lv.dodges = 0; lv.cool = 0;
+      lv.btn.el.onclick = () => submit();
+      lv.card.el.onsubmit = e => { e.preventDefault(); HIC.toast(T(L('Shtyp butonin. Nëse e kap dot. 😏', 'Press the button. If you can catch it. 😏'))); };
+      focusFirst(lv.card);
+    },
+    tick(lv, dt) {
+      const b = lv.btn, p = HIC.pointer; lv.cool -= dt;
+      if (lv.dodges >= 6 || b.enter < 1) return;
+      const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy);
+      if (d < 120 + b.w * .3 && lv.cool <= 0 && document.activeElement !== b.el) {
+        lv.dodges++; lv.cool = .25 + lv.dodges * .06;
+        let ang = Math.atan2(dy, dx) + HIC.rand(-.7, .7), dist = 240 - lv.dodges * 22;
+        let nx = b.x + Math.cos(ang) * dist, ny = b.y + Math.sin(ang) * dist;
+        const m = 90;
+        if (nx < m || nx > stage.w - m) nx = stage.w - nx; if (ny < m + 40 || ny > stage.h - m) ny = stage.h - ny;
+        b.tx = HIC.clamp(nx, m, stage.w - m); b.ty = HIC.clamp(ny, m + 40, stage.h - m);
+        b.vr += HIC.rand(-9, 9); HIC.sfx('whoosh');
+        const msgs = [L('Vazhdo →', 'Continue →'), L('Hehe →', 'Hehe →'), L('Jo kaq shpejt', 'Not so fast'), L('Afër ishe!', 'So close!'), L('Po lodhem…', "I'm getting tired…"), L('Mirë, mirë… 😮‍💨', 'Fine, fine… 😮‍💨'), L('Mirë, mirë… 😮‍💨', 'Fine, fine… 😮‍💨')];
+        const m2 = msgs[Math.min(lv.dodges, msgs.length - 1)]; b.el.dataset.sq = m2.sq; b.el.dataset.en = m2.en; b.el.textContent = T(m2);
+        if (lv.dodges >= 6) b.el.classList.add('tired');
+      }
+    },
+    validate(lv) {
+      const v = lv.card.el.querySelector('input').value.trim();
+      if (!v) return L('Emri nuk mund të jetë bosh. As ti nuk je bosh.', "Name can't be empty. Neither are you.");
+      if (v.length < 2) return L('Kaq i shkurtër? Je i sigurt?', 'That short? Are you sure?');
+      if (/\d/.test(v)) return L('Emrat me numra janë për robotët.', 'Names with numbers are for robots.');
+      state.name = v.split(/\s+/)[0];
+    }
+  },
+  { // 2. spinning card
+    setup(lv) {
+      lv.card = addCard(`<form class="card">${head(2)}<h2 ${t2('Email-i yt', 'Your email')}></h2><p class="sub" ${t2('Mos u shqetëso, nuk e ruajmë. Formulari thjesht po bën pak gjimnastikë.', "Don't worry, we don't store it. The form is just doing some gymnastics.")}></p>
+        <label><span>Email</span><input type="email" name="email" autocomplete="off" placeholder="you@example.com"></label><div class="err" aria-live="polite"></div><button class="next" ${t2('Vazhdo →', 'Continue →')}></button></form>`);
+      center(lv.card); lv.spin = .55; focusFirst(lv.card);
+      lv.card.el.querySelector('input').addEventListener('input', () => { lv.spin = Math.min(2.2, lv.spin + .06); HIC.sfx('type'); });
+    },
+    tick(lv, dt, t) { const c = lv.card; if (c.enter < 1) return; c.rot += lv.spin * dt; lv.spin = HIC.lerp(lv.spin, .55, dt * .25); c.sx = c.sy = 1 + Math.sin(t * 2.1) * .04; },
+    validate(lv) {
+      const v = lv.card.el.querySelector('input').value.trim();
+      if (!v.includes('@')) return L('Ku është @-ja? E humbe në rrotullim?', 'Where is the @? Lost it in the spin?');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return L('Ky nuk duket si email. Duket si marramendje.', "That doesn't look like an email. It looks like dizziness.");
+    }
+  },
+  { // 3. melting card + sticky note
+    setup(lv) {
+      lv.card = addCard(`<form class="card">${head(3)}<h2 ${t2('Zgjidh një fjalëkalim', 'Choose a password')}></h2><p class="sub" ${t2('Kujdes: formulari shkrihet nga nxehtësia e gishtave të tu.', 'Careful: the form melts from the heat of your fingers.')}></p>
+        <label><span ${t2('Fjalëkalimi', 'Password')}></span><input type="text" name="pw" autocomplete="off" spellcheck="false"></label><div class="err" aria-live="polite"></div><button class="next" ${t2('Vazhdo →', 'Continue →')}></button></form>`, { melt: { amt: 0 } });
+      lv.note = addCard(`<div class="note"><b ${t2('Rregullat 📌', 'Rules 📌')}></b><ul>
+        <li data-r="len" ${t2('Të paktën 8 shkronja', 'At least 8 characters')}></li><li data-r="num" ${t2('Një numër', 'A number')}></li>
+        <li data-r="up" ${t2('Një shkronjë të madhe', 'An uppercase letter')}></li><li data-r="fire" ${t2('Fjalën “akull” (për ta ftohur)', 'The word “ice” (to cool it down)')}></li></ul></div>`, { shadow: { blur: 16, y: 8, color: 'rgba(0,0,0,.35)', fill: '#ffe866' }, radius: 4, rot: -.08, z: 2 });
+      const wide = stage.w > 760;
+      center(lv.card, wide ? 0 : 60); if (wide) lv.card.tx -= 110;
+      lv.note.tx = wide ? stage.w / 2 + 230 : stage.w / 2; lv.note.ty = wide ? stage.h / 2 - 60 : stage.h / 2 - 210;
+      if (!wide) lv.note.sx = lv.note.sy = .85;
+      const inp = lv.card.el.querySelector('input');
+      inp.addEventListener('input', () => {
+        lv.card.melt.amt = Math.min(.6, lv.card.melt.amt + .05); HIC.sfx('type');
+        const r = this.rules(inp.value); lv.note.el.querySelectorAll('li').forEach(li => li.classList.toggle('ok', r[li.dataset.r]));
+      });
+      focusFirst(lv.card);
+    },
+    rules: v => ({ len: v.length >= 8, num: /\d/.test(v), up: /[A-ZÇË]/.test(v), fire: /akull|ice/i.test(v) }),
+    tick(lv, dt) { const m = lv.card.melt; m.amt = Math.max(0, m.amt - dt * .12); },
+    validate(lv) {
+      const r = this.rules(lv.card.el.querySelector('input').value);
+      if (!r.len) return L('Shumë i shkurtër. Edhe fjalëkalimi “1234” ka ndjenja.', 'Too short. Even “1234” has feelings.');
+      if (!r.num) return L('Mungon numri. Shiko shënimin e verdhë.', 'Missing a number. Check the yellow note.');
+      if (!r.up) return L('Mungon shkronja e madhe. BËRTIT pak.', 'Missing an uppercase letter. SHOUT a bit.');
+      if (!r.fire) return L('Formulari po shkrihet! Shkruaj “akull”.', 'The form is melting! Type “ice”.');
+    }
+  },
+  { // 4. mirrored, upside-down-ish birthday
+    setup(lv) {
+      const months = T(L('Janar,Shkurt,Mars,Prill,Maj,Qershor,Korrik,Gusht,Shtator,Tetor,Nëntor,Dhjetor', 'January,February,March,April,May,June,July,August,September,October,November,December')).split(',');
+      lv.card = addCard(`<form class="card">${head(4)}<h2 ${t2('Kur ke lindur?', 'When were you born?')}></h2><p class="sub" ${t2('Formulari u pa në pasqyrë dhe s’e njeh më veten.', "The form looked in a mirror and doesn't recognise itself anymore.")}></p>
+        <div class="row"><label><span ${t2('Dita', 'Day')}></span><input type="number" name="d" min="1" max="31" inputmode="numeric"></label>
+        <label><span ${t2('Muaji', 'Month')}></span><select name="m"><option value="">—</option>${months.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
+        <label><span ${t2('Viti', 'Year')}></span><input type="number" name="y" min="1900" max="2026" inputmode="numeric"></label></div>
+        <div class="err" aria-live="polite"></div><button class="next" ${t2('Vazhdo →', 'Continue →')}></button></form>`, { sx: -1 });
+      center(lv.card); focusFirst(lv.card);
+    },
+    tick(lv, dt, t) { const c = lv.card; c.sx = -1; c.rot = Math.sin(t * .8) * .12; },
+    validate(lv) {
+      const f = lv.card.el, d = +f.querySelector('[name=d]').value, m = +f.querySelector('[name=m]').value, y = +f.querySelector('[name=y]').value;
+      if (!d || !m || !y) return L('Plotësoji të tria. Edhe pse janë mbrapsht.', 'Fill in all three. Even if they are backwards.');
+      const dt = new Date(y, m - 1, d);
+      if (dt.getDate() !== d || dt.getMonth() !== m - 1) return L('Kjo datë nuk ekziston. As në pasqyrë.', "That date doesn't exist. Not even in a mirror.");
+      const age = (Date.now() - dt) / 31557600000;
+      if (age < 0) return L('Nuk ke lindur ende? Impresionuese.', "Not born yet? Impressive.");
+      if (age < 13) return L('Je shumë i ri për këtë burokraci.', 'You are too young for this bureaucracy.');
+      if (age > 120) return L('Urime për jetëgjatësinë! Por jo.', 'Congrats on the longevity! But no.');
+    }
+  },
+  { // 5. bouncing fields
+    setup(lv) {
+      lv.title = addCard(`<div class="title-chip"><span ${t2('Ku jeton?', 'Where do you live?')}></span><small ${t2('Fushat u liruan nga formulari. Kapi!', 'The fields escaped the form. Catch them!')}></small></div>`, { shadow: null, interactive: false });
+      lv.title.tx = stage.w / 2; lv.title.ty = 110;
+      const defs = [['street', L('Rruga', 'Street'), 'text'], ['city', L('Qyteti', 'City'), 'text'], ['zip', L('Kodi postar', 'Postcode'), 'text']];
+      lv.fields = defs.map(([n, lab], i) => {
+        const s = addCard(`<div class="chip"><label><span ${t2(lab.sq, lab.en)}></span><input type="text" name="${n}" autocomplete="off" spellcheck="false"></label></div>`, { shadow: { blur: 22, y: 10, color: 'rgba(0,0,0,.4)', fill: '#fffaf0' }, z: 3 + i });
+        s.tx = stage.w * (.25 + .25 * i); s.ty = stage.h * .45 + i * 40; s.bounce = true;
+        const a = HIC.rand(0, 6.28), sp = HIC.rand(90, 140) * Math.min(1, stage.w / 900 + .3); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; return s;
+      });
+      lv.btn = addCard(`<button class="next runner" type="button" ${t2('Ruaj adresën ✓', 'Save address ✓')}></button>`, { shadow: { blur: 20, y: 8, color: 'rgba(0,0,0,.4)', fill: '#6b4cff' }, radius: 12, z: 6, ink: 14 });
+      lv.btn.tx = stage.w / 2; lv.btn.ty = stage.h * .8; lv.btn.bounce = true; lv.btn.vx = 120; lv.btn.vy = -80;
+      lv.err = addCard(`<div class="title-chip" style="font-size:16px;color:#ffb3c4"><div class="err" aria-live="polite" style="color:#ffb3c4"></div></div>`, { shadow: null, interactive: false, z: 1 });
+      lv.err.tx = stage.w / 2; lv.err.ty = stage.h - 90; lv.card = lv.err;
+      lv.btn.el.onclick = () => submit();
+      lv.fields.forEach(s => s.el.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') submit(); }));
+    },
+    tick(lv, dt) {
+      for (const s of [...lv.fields, lv.btn]) {
+        if (s.enter < 1) continue;
+        const focused = s.el.contains(document.activeElement), k = focused ? .12 : 1;
+        if (!focused && Math.hypot(s.vx, s.vy) < 70) { s.vx *= 1.02; s.vy *= 1.02; }
+        s.x += s.vx * dt * k; s.y += s.vy * dt * k; s.tx = s.x; s.ty = s.y;
+        const hw = s.w / 2, hh = s.h / 2;
+        if (s.x < hw + 8) { s.x = hw + 8; s.vx = Math.abs(s.vx); s.vr += 3; HIC.sfx('tick'); }
+        if (s.x > stage.w - hw - 8) { s.x = stage.w - hw - 8; s.vx = -Math.abs(s.vx); s.vr -= 3; HIC.sfx('tick'); }
+        if (s.y < hh + 150) { s.y = hh + 150; s.vy = Math.abs(s.vy); s.vr += 2; }
+        if (s.y > stage.h - hh - 110) { s.y = stage.h - hh - 110; s.vy = -Math.abs(s.vy); s.vr -= 2; HIC.sfx('tick'); }
+        s.rot = HIC.lerp(s.rot, s.vx * .0009, dt * 3);
+      }
+    },
+    validate(lv) {
+      const v = n => lv.fields.find(s => s.el.querySelector(`[name=${n}]`)).el.querySelector('input').value.trim();
+      if (v('street').length < 3) return L('Rruga? Edhe “Rruga pa emër” vlen.', 'Street? Even “Nameless Street” works.');
+      if (v('city').length < 2) return L('Qyteti mungon. Apo jeton në re? ☁️', 'City missing. Or do you live in the cloud? ☁️');
+      if (!/^[A-Za-z0-9 -]{3,10}$/.test(v('zip'))) return L('Kodi postar duhet të ketë 3–10 shifra/shkronja.', 'Postcode must be 3–10 digits/letters.');
+    }
+  },
+  { // 6. waving terms with real scroll
+    setup(lv) {
+      const terms = [
+        L('1. Duke lexuar këtë, ti pranon që e lexove.', '1. By reading this, you agree that you read it.'),
+        L('2. Formulari ka të drejtë të ikë, të rrotullohet ose të shkrihet pa paralajmërim.', '2. The form may run away, spin or melt without notice.'),
+        L('3. Butoni “Vazhdo” nuk mban asnjë përgjegjësi për emocionet e tua.', '3. The “Continue” button is not responsible for your emotions.'),
+        L('4. Ti pranon që shkronjat e mëdha janë thjesht shkronja të vogla që bërtasin.', '4. You accept that uppercase letters are just lowercase letters shouting.'),
+        L('5. Zyra mund ta ndryshojë këtë marrëveshje çdo herë që fryn era.', '5. The Office may change this agreement whenever the wind blows.'),
+        L('6. Era po fryn tani.', '6. The wind is blowing now.'),
+        L('7. Nëse arrite deri këtu, je i vetmi njeri që i lexon kushtet. Respekt.', '7. If you made it this far, you are the only human who reads terms. Respect.'),
+      ];
+      lv.card = addCard(`<form class="card">${head(6)}<h2 ${t2('Kushtet e përdorimit', 'Terms of use')}></h2><p class="sub" ${t2('Lexoji deri në fund. Po, deri në fund.', 'Read them to the end. Yes, to the end.')}></p>
+        <div class="terms" tabindex="0">${terms.map(x => `<p ${t2(x.sq, x.en)}></p>`).join('')}<p class="end" ${t2('— FUND —', '— END —')}></p></div>
+        <label class="check disabled"><input type="checkbox" name="ok" disabled><span ${t2('Pajtohem me kushtet', 'I agree to the terms')}></span></label>
+        <div class="err" aria-live="polite"></div>
+        <div class="two"><button class="decline" type="button" ${t2('Nuk pajtohem', 'I disagree')}></button><button class="next" ${t2('Vazhdo →', 'Continue →')}></button></div></form>`, { wave: { amp: 0, freq: .03, speed: 4 } });
+      center(lv.card);
+      const box = lv.card.el.querySelector('.terms'), cb = lv.card.el.querySelector('[name=ok]');
+      box.addEventListener('scroll', () => { if (box.scrollTop + box.clientHeight >= box.scrollHeight - 6 && cb.disabled) { cb.disabled = false; cb.parentElement.classList.remove('disabled'); HIC.sfx('good'); } });
+      lv.card.el.querySelector('.decline').onclick = () => { lv.card.glitch = 1; err(L('Mospajtimi nuk pranohet në këtë zyrë.', 'Disagreement is not accepted at this office.')); };
+      setTimeout(() => box.focus({ preventScroll: true }), 450);
+    },
+    tick(lv, dt, t) { const c = lv.card; c.wave.amp = 3 + 5 * (.5 + .5 * Math.sin(t * .7)); c.glitch = Math.max(0, c.glitch - dt * 1.5); c.rot = Math.sin(t * .9) * .03; },
+    validate(lv) {
+      const cb = lv.card.el.querySelector('[name=ok]');
+      if (cb.disabled) return L('Nuk i ke lexuar deri në fund. E dimë. 👀', "You didn't read to the end. We know. 👀");
+      if (!cb.checked) return L('Duhet të pajtohesh. Nuk ke zgjidhje tjetër.', 'You have to agree. There is no other choice.');
+    }
+  },
+  { // 7. glass captcha — approach slowly
+    setup(lv) {
+      lv.card = addCard(`<form class="card">${head(7)}<h2 ${t2('Vërteto që je njeri', 'Prove you are human')}></h2><p class="sub" ${t2('Robotët lëvizin shpejt. Njerëzit lëvizin… ngadalë. Afroji miun butonit si njeri.', 'Robots move fast. Humans move… slowly. Approach the button like a human.')}></p>
+        <label class="robot"><input type="checkbox" name="human"><span ${t2('Nuk jam robot', "I'm not a robot")}></span><span class="logo">🧪<br>reCRAPTCHA</span></label>
+        <div class="err" aria-live="polite"></div><button class="next" ${t2('Dërgo formularin ✉', 'Submit form ✉')}></button></form>`);
+      center(lv.card); lv.spd = 0; lv.lx = HIC.pointer.x; lv.ly = HIC.pointer.y; lv.breaks = 0; lv.broken = 0;
+      $('#speed').style.display = 'block';
+    },
+    limit(lv) { return 650 + lv.breaks * 220; },
+    tick(lv, dt) {
+      const p = HIC.pointer, c = lv.card;
+      const inst = dt > 0 ? Math.hypot(p.x - lv.lx, p.y - lv.ly) / dt : 0; lv.lx = p.x; lv.ly = p.y;
+      lv.spd = HIC.lerp(lv.spd, Math.min(inst, 4000), 1 - Math.exp(-dt * 12));
+      const lim = this.limit(lv);
+      $('#speedFill').style.width = Math.min(100, lv.spd / (lim * 1.6) * 100) + '%'; $('#speedMark').style.left = (100 / 1.6) + '%';
+      if (lv.broken > 0) {
+        lv.broken -= dt;
+        if (lv.broken <= 0) { c.restore(); c.sx = c.sy = .7; c.alpha = 0; c.reform = 0; HIC.sfx('pop'); }
+        return;
+      }
+      if (c.reform != null && c.reform < 1) { c.reform = Math.min(1, c.reform + dt * 3); c.alpha = c.reform; const k = HIC.ease.outBack(c.reform); c.sx = c.sy = .7 + .3 * k; }
+      if (p.type === 'touch' || c.enter < 1 || lv.done) return;
+      const btn = c.el.querySelector('.next').getBoundingClientRect();
+      const bx = btn.left + btn.width / 2, by = btn.top + btn.height / 2;
+      const near = Math.abs(p.x - bx) < btn.width / 2 + 60 && Math.abs(p.y - by) < btn.height / 2 + 60;
+      if (near && lv.spd > lim) {
+        lv.breaks++; lv.broken = 1.3; c.shatter(p.x, p.y, { power: 420 }); HIC.sfx('glass'); stage.shake = 14;
+        stage.particles.emit(p.x, p.y, { n: 26, colors: ['#e8f7ff', '#bfe9ff', '#ffffff'], shape: 'spark', speed: 700, gravity: 1200, size: 6, life: .7 });
+        HIC.toast(T(lv.breaks === 1 ? L('Shumë shpejt! Vetëm robotët lëvizin kështu. 🤖', 'Too fast! Only robots move like that. 🤖') : L('Më ngadalë… si gjyshja në të diel. 🐢', 'Slower… like grandma on a Sunday. 🐢')));
+        state.fails++; $('#fails').textContent = '✖ ' + state.fails;
+      }
+    },
+    validate(lv) {
+      if (!lv.card.el.querySelector('[name=human]').checked) return L('Shëno “Nuk jam robot”. Robotët nuk e shënojnë kurrë. (Gënjeshtër.)', 'Tick “I\'m not a robot”. Robots never tick it. (Lie.)');
+    }
+  },
+];
+
+/* ---------------- level flow ---------------- */
+function startLevel(i) {
+  state.level = i; const def = LEVELS[i]; state.lv = { def }; def.setup.call(def, state.lv);
+  $('#dots').innerHTML = LEVELS.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'cur' : ''}"></i>`).join('');
+  HIC.sfx('whoosh');
+  // pressing Enter / clicking a submit button inside any card validates the level
+  for (const s of state.sprites) if (s.el.tagName === 'FORM' && !s.el._bound) { s.el._bound = true; const prev = s.el.onsubmit; s.el.onsubmit = e => { e.preventDefault(); prev ? prev(e) : submit(); }; }
+}
+function submit() {
+  const lv = state.lv; if (!lv || lv.done) return;
+  const problem = lv.def.validate.call(lv.def, lv);
+  if (problem) { err(problem); return; }
+  lv.done = true; HIC.sfx('good');
+  const s0 = lv.card || state.sprites[0];
+  stamp(T(L('MIRATUAR', 'APPROVED')), '#1fbf75', stage.w / 2 + HIC.rand(-40, 40), Math.max(110, stage.h / 2 - 200));
+  stage.particles.emit(stage.w / 2, stage.h / 2, { n: 40, speed: 650 });
+  setTimeout(() => {
+    for (const s of state.sprites) { s.leaving = true; s.interactive = false; s.el.inert = true; if (s.shards) s.restore(); }
+    state.leaving.push(...state.sprites); state.sprites = [];
+    $('#speed').style.display = 'none';
+    if (state.level + 1 < LEVELS.length) setTimeout(() => startLevel(state.level + 1), 250); else finish();
+  }, 650);
+}
+function finish() {
+  state.running = false; $('#hud').classList.remove('show');
+  const time = state.time, best = HIC.best('forma', null), isBest = HIC.best('forma', time, true);
+  $('#winTime').textContent = HIC.fmtTime(time);
+  $('#winMeta').textContent = (isBest ? T(L('🏆 Rekord i ri personal!', '🏆 New personal best!')) : T(L('Rekordi yt: ', 'Your best: ')) + HIC.fmtTime(best)) + ' · ' + T(L('Refuzime: ', 'Denials: ')) + state.fails;
+  HIC.sfx('win'); setTimeout(() => $('#win').classList.add('show'), 600);
+  for (let i = 0; i < 5; i++) setTimeout(() => stage.particles.emit(HIC.rand(.2, .8) * stage.w, stage.h * .3, { n: 60, speed: 800 }), i * 180);
+}
+function start() {
+  stage.clear(); state.sprites = []; state.leaving = []; stamps.length = 0;
+  Object.assign(state, { running: true, time: 0, fails: 0 });
+  $('#fails').textContent = '✖ 0'; $('#hud').classList.add('show');
+  ['#intro', '#win'].forEach(s => $(s).classList.remove('show'));
+  startLevel(0);
+}
+
+/* ---------------- per-frame update ---------------- */
+function update(dt, t) {
+  if (state.running) { state.time += dt; $('#clock').textContent = HIC.fmtTime(state.time); }
+  for (const s of stamps) s.t += dt;
+  while (stamps.length && stamps[0].t > 1.6) stamps.shift();
+  const lv = state.lv;
+  if (state.running && lv && !lv.done) lv.def.tick?.call(lv.def, lv, dt, t);
+  for (const s of state.sprites) {
+    // enter animation + springs towards target
+    if (s.enter < 1) { s.enter = Math.min(1, s.enter + dt * 2.2); }
+    if (!s.bounce || s.enter < 1) {
+      const k = s.enter < 1 ? 90 : 160;
+      [s.x, s.vx] = HIC.spring(s.x, s.vx, s.tx, k, 14, dt);
+      [s.y, s.vy] = HIC.spring(s.y, s.vy, s.ty, k, 14, dt);
+    }
+    if (lv?.def !== LEVELS[1] && lv?.def !== LEVELS[3] && !s.bounce) { s.vr += (-(s.rot - (s.baseRot ?? (s.baseRot = s.rot))) * 60 - s.vr * 9) * dt; s.rot += s.vr * dt; }
+  }
+  for (const s of state.leaving) { s.vy += 2600 * dt; s.y += s.vy * dt; s.x += s.vx * dt; s.rot += (s.vr || 2) * dt; s.vr = (s.vr || 0) + dt * 3; s.alpha = Math.max(0, s.alpha - dt * 1.5); }
+  state.leaving = state.leaving.filter(s => { if (s.y > stage.h + 400 || s.alpha <= 0) { stage.remove(s); return false; } return true; });
+}
+
+/* ---------------- wiring ---------------- */
+$('#startBtn').onclick = () => { HIC.sfx('click'); start(); };
+$('#againBtn').onclick = () => { HIC.sfx('click'); start(); };
+$('#shareBtn').onclick = () => HIC.share(T(L(`E plotësova “Formën e Pamundur” për ${HIC.fmtTime(state.time)} me ${state.fails} refuzime 😤 Ti sa bën?`, `I beat “The Impossible Form” in ${HIC.fmtTime(state.time)} with ${state.fails} denials 😤 Can you do better?`)));
+const renderLang = () => {
+  HIC.applyLang();
+  const b = HIC.best('forma', null);
+  $('#bestIntro').textContent = b ? T(L('Rekordi yt: ', 'Your best: ')) + HIC.fmtTime(b) : '';
+};
+document.addEventListener('hic-lang', renderLang); renderLang();
+window.__game = { state, stage, LEVELS, submit, start };
+})();
+</script>
+</body>
+</html>

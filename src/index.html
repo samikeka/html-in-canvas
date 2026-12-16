@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3 cursed HTML-in-Canvas games</title>
+<meta name="claude:search" content="A launcher page for three browser games built with the HTML-in-Canvas API, where real HTML forms and buttons are drawn inside a canvas. Pick a game card to play: a maddening signup form, an absurd-rules password puzzle, or a runaway-button micro-game party. Dark purple poster style with bilingual Albanian and English text.">
+<meta name="description" content="Three games where real HTML forms and buttons are drawn inside canvas with the HTML-in-Canvas API.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎮</text></svg>">
+<link rel="stylesheet" href="hic-core.css">
+<style>
+  html, body { overflow: auto; height: auto; min-height: 100%; }
+  body { background: radial-gradient(ellipse at 50% -10%, #3a2470, #0f0d18 60%); }
+  .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 84px 20px 60px; }
+  h1 { font-size: clamp(36px, 7vw, 68px); line-height: .95; letter-spacing: -.03em; margin: 0 0 14px; }
+  h1 span { background: linear-gradient(90deg, #ff3d6e, #ffd23f, #3dd6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 18px; color: #cfc8e6; max-width: 640px; line-height: 1.5; margin: 0 0 30px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+  .game { position: relative; display: flex; flex-direction: column; padding: 24px; border-radius: 22px; text-decoration: none; color: #fff; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); transition: transform .2s cubic-bezier(.2,.9,.3,1.4), border-color .2s, background .2s; overflow: hidden; min-height: 280px; }
+  .game:hover, .game:focus-visible { transform: translateY(-6px) rotate(-.6deg); border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.07); outline: none; }
+  .game .em { font-size: 54px; margin-bottom: 14px; }
+  .game h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.01em; }
+  .game p { margin: 0 0 16px; color: #cfc8e6; line-height: 1.45; font-size: 15px; }
+  .game .genre { font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #ffd23f; margin-bottom: 6px; }
+  .game .tech { margin-top: auto; font: 700 12px var(--mono); color: #9b93b8; }
+  .game .play { position: absolute; right: 20px; bottom: 20px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #ff3d6e; font-size: 20px; box-shadow: 0 6px 20px rgba(255,61,110,.45); }
+  .g1 { background: linear-gradient(160deg, rgba(107,76,255,.25), rgba(255,255,255,.03)); }
+  .g2 { background: linear-gradient(160deg, rgba(61,214,255,.18), rgba(255,255,255,.03)); }
+  .g3 { background: linear-gradient(160deg, rgba(255,45,85,.22), rgba(255,255,255,.03)); }
+  .status { margin: 34px 0 0; padding: 18px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.25); font-size: 14.5px; line-height: 1.55; color: #cfc8e6; }
+  .status b { color: #fff; }
+  .status code { font: 600 13px var(--mono); background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 6px; color: #fff; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: #ffb020; box-shadow: 0 0 0 4px rgba(255,176,32,.2); }
+  .dot.on { background: #1fbf75; box-shadow: 0 0 0 4px rgba(31,191,117,.2); }
+</style>
+</head>
+<body>
+<div class="hic-topbar"><span class="hic-title">HTML-in-Canvas</span><span class="hic-sp"></span></div>
+<div class="wrap">
+  <h1><span>3 games</span> <span style="color:#fff;-webkit-text-fill-color:#fff">where HTML goes wild.</span></h1>
+  <p class="lead">Every form, input and button here is real HTML: you can type, click, Tab, use a screen reader. But they are drawn inside a <canvas>, where we spin them, melt them, shatter them like glass and run WebGL shaders over them.</p>
+  <div class="grid">
+    <a class="game g1" href="impossible-form.html">
+      <div class="em">📝</div><div class="genre">Genre: the maddening form</div>
+      <h2>The Impossible Form</h2>
+      <p>7 signup steps. The button runs, the form spins, melts, mirrors, fields bounce around the screen, and at the end it shatters like glass.</p>
+      <div class="tech">2D canvas · drawElementImage · shatter · melt</div><span class="play">▶</span>
+    </a>
+    <a class="game g2" href="cursed-password.html">
+      <div class="em">🔐</div><div class="genre">Genre: absurd rules</div>
+      <h2>The Cursed Password</h2>
+      <p>13 increasingly absurd rules. Every new rule casts a WebGL curse on the form: waves, split colours, 3D, CRT screen and glitches.</p>
+      <div class="tech">WebGL2 · texElementSubImage2D · shader</div><span class="play">▶</span>
+    </a>
+    <a class="game g3" href="dont-touch-the-button.html">
+      <div class="em">🔴</div><div class="genre">Genre: the runaway button</div>
+      <h2>Don't Touch the Button</h2>
+      <p>12 micro-games of 4–8 seconds: catch it, don't press it, follow it, reject cookies, hold it. 3 lives, and every round gets faster.</p>
+      <div class="tech">2D canvas · ink overflow · hit testing</div><span class="play">▶</span>
+    </a>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+<script src="hic-core.js"></script>
+<script>
+  const render = () => {
+    HIC.applyLang();
+    document.getElementById('status').innerHTML = HIC.api2D
+      ? HIC.t({ sq: '<span class="dot on"></span><b>HTML-in-Canvas është aktiv në këtë shfletues.</b> Po i sheh lojërat në versionin e plotë.', en: '<span class="dot on"></span><b>HTML-in-Canvas is active in this browser.</b> You are seeing the full version of the games.' })
+      : HIC.t({ sq: '<span class="dot"></span><b>Ky shfletues nuk e ka ende HTML-in-Canvas API.</b> Lojërat funksionojnë plotësisht në modalitetin CSS, por efektet më të forta (shkrirja me kolona, shader-i WebGL, thyerja me pikselë të vërtetë) kërkojnë Chrome me <code>chrome://flags/#canvas-draw-element</code> të aktivizuar, ose një faqe me Origin Trial token.', en: '<span class="dot"></span><b>This browser does not have the HTML-in-Canvas API yet.</b> The games are fully playable in CSS mode, but the strongest effects (column melt, WebGL shader, true pixel shattering) need Chrome with <code>chrome://flags/#canvas-draw-element</code> enabled, or a page with an Origin Trial token.' });
+  };
+  document.addEventListener('hic-lang', render); render();
+</script>
+</body>
+</html>
